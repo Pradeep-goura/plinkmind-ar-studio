@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
@@ -9,7 +9,8 @@ import { getWorkspaceId } from '../projects/projectsApi'
 import { AssetPreview } from './AssetPreview'
 import { AssetRow } from './AssetRow'
 import { deleteAsset, listAssets } from './assetsApi'
-import { LARGE_MODEL_WARNING_BYTES, MAX_FILE_BYTES, formatBytes } from './fileRules'
+import { MAX_FILE_BYTES, formatBytes } from './fileRules'
+import { getUploadWarnings } from './glbTextures'
 import { uploadAsset } from './uploadAsset'
 import { Skeleton } from '../../components/ui/Skeleton'
 
@@ -29,6 +30,7 @@ export function AssetManager() {
   const [progress, setProgress] = useState<number | null>(null)
   const [warning, setWarning] = useState('')
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const fileCheckRef = useRef(0)
 
   useEffect(() => {
     if (!userId) return
@@ -56,14 +58,16 @@ export function AssetManager() {
     )
   }
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const checkId = ++fileCheckRef.current
     const file = event.target.files?.[0]
-    if (file && file.name.toLowerCase().endsWith('.glb') && file.size > LARGE_MODEL_WARNING_BYTES) {
-      setWarning(
-        `This model is ${formatBytes(file.size)}. Large models can load slowly on phones. Consider compressing it.`,
-      )
-    } else {
+    if (!file) {
       setWarning('')
+      return
+    }
+    const warnings = await getUploadWarnings(file).catch(() => [])
+    if (fileCheckRef.current === checkId) {
+      setWarning(warnings.join(' '))
     }
   }
 
@@ -147,7 +151,7 @@ export function AssetManager() {
             name="file"
             type="file"
             accept=".glb,.mp3,.ogg,.png,.jpg,.jpeg,.webp"
-            onChange={handleFileChange}
+            onChange={(event) => void handleFileChange(event)}
             className="block w-full text-sm"
           />
           <p className="mt-1 text-sm text-neutral-700">
