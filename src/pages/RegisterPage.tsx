@@ -62,17 +62,22 @@ export function RegisterPage() {
 
     setBusy(true)
     setError('')
-    const { data, error: signUpError } = await supabase.auth.signUp({
-      email: parsed.data.email,
-      password: parsed.data.password,
-      options: { data: { full_name: parsed.data.name } },
-    })
-    setBusy(false)
+    try {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: parsed.data.email,
+        password: parsed.data.password,
+        options: { data: { full_name: parsed.data.name } },
+      })
 
-    if (signUpError) {
-      setError(friendlyAuthError(signUpError))
-    } else if (!data.session) {
-      setCheckEmail(true)
+      if (signUpError) {
+        setError(friendlyAuthError(signUpError))
+      } else if (!data.session) {
+        setCheckEmail(true)
+      }
+    } catch (caught) {
+      setError(friendlyAuthError(caught))
+    } finally {
+      setBusy(false)
     }
     // If a session exists, the user is signed in and this page redirects to the dashboard.
   }

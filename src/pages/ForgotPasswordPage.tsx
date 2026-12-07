@@ -29,16 +29,21 @@ export function ForgotPasswordPage() {
     setBusy(true)
     setError('')
     setSent(false)
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-    })
-    setBusy(false)
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      })
 
-    if (resetError?.status === 429) {
-      setError(friendlyAuthError(resetError))
-    } else {
-      // Same message whether or not the account exists, so emails cannot be probed.
-      setSent(true)
+      if (resetError && (resetError.status === 429 || (resetError.status ?? 0) >= 500 || resetError.name === 'AuthRetryableFetchError')) {
+        setError(friendlyAuthError(resetError))
+      } else {
+        // Same message whether or not the account exists, so emails cannot be probed.
+        setSent(true)
+      }
+    } catch (caught) {
+      setError(friendlyAuthError(caught))
+    } finally {
+      setBusy(false)
     }
   }
 

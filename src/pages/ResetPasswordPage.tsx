@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
 import { TextField } from '../components/ui/TextField'
 import { useAuth } from '../features/auth/useAuth'
+import { friendlyAuthError } from '../features/auth/authErrors'
 import { supabase } from '../lib/supabase/client'
 import { firstError, newPasswordSchema } from '../lib/validation/forms'
 
@@ -28,11 +29,22 @@ export function ResetPasswordPage() {
 
     setBusy(true)
     setError('')
-    const { error: updateError } = await supabase.auth.updateUser({ password: parsed.data.password })
-    setBusy(false)
-
-    if (updateError) setError('Could not update the password. The link may have expired.')
-    else setDone(true)
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password: parsed.data.password })
+      if (updateError) {
+        setError(
+          updateError.status && updateError.status < 500
+            ? 'Could not update the password. The link may have expired.'
+            : friendlyAuthError(updateError),
+        )
+      } else {
+        setDone(true)
+      }
+    } catch (caught) {
+      setError(friendlyAuthError(caught))
+    } finally {
+      setBusy(false)
+    }
   }
 
   if (loading) return <p role="status">Loading...</p>

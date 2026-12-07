@@ -35,9 +35,14 @@ export function SignInPage() {
 
     setBusy(true)
     setError('')
-    const { error: signInError } = await supabase.auth.signInWithPassword(parsed.data)
-    setBusy(false)
-    if (signInError) setError(friendlyAuthError(signInError))
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword(parsed.data)
+      if (signInError) setError(friendlyAuthError(signInError))
+    } catch (caught) {
+      setError(friendlyAuthError(caught))
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -52,8 +57,11 @@ export function SignInPage() {
       </form>
 
       {error && (
-        <div className="mt-4">
+        <div className="mt-4 space-y-2">
           <Notice tone="error">{error}</Notice>
+          <p className="text-xs">
+            <Link to="/diag" className="font-medium text-brand-link underline">Run device &amp; network check (/diag)</Link>
+          </p>
         </div>
       )}
 

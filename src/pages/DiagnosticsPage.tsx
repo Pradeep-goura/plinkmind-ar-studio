@@ -85,6 +85,29 @@ async function networkLines(slug: string | null): Promise<ReportLine[]> {
     return lines
   }
 
+  try {
+    const settingsResponse = await withTimeout(
+      fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } }),
+      8000,
+    )
+    if (settingsResponse.ok) {
+      const settings = (await settingsResponse.json()) as {
+        disable_signup?: boolean
+        external?: { email?: boolean }
+      }
+      lines.push({
+        label: 'Email sign-in enabled',
+        value: settings.external?.email === undefined ? 'unknown' : settings.external.email ? 'yes' : 'NO',
+      })
+      lines.push({
+        label: 'Closed-beta signup lock',
+        value: settings.disable_signup ? 'ON (sign-ups disabled)' : 'OFF (public sign-ups allowed in Supabase)',
+      })
+    }
+  } catch {
+    // Non-fatal: health check above already confirmed Supabase reachability.
+  }
+
   if (!slug) {
     lines.push({ label: 'Experience test', value: 'skipped (add ?slug=YOUR-SLUG to the address)' })
     return lines
