@@ -1,10 +1,14 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../features/auth/useAuth'
 import { Button } from '../ui/Button'
-import { StatusBadge } from '../ui/StatusBadge'
 import { PlinkmindMark } from './PlinkmindMark'
 
-const plannedItems = ['Team', 'Settings']
+const navItems = [
+  { to: '/dashboard', label: 'Projects', end: true },
+  { to: '/dashboard/assets', label: 'Assets', end: false },
+  { to: '/dashboard/team', label: 'Team', end: false },
+  { to: '/dashboard/settings', label: 'Settings', end: false },
+]
 
 export function DashboardLayout() {
   const { user, signOut } = useAuth()
@@ -26,36 +30,19 @@ export function DashboardLayout() {
 
       <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-[200px_1fr]">
         <nav aria-label="Dashboard navigation" className="flex flex-wrap gap-2 md:flex-col">
-          <NavLink
-            to="/dashboard"
-            end
-            className={({ isActive }) =>
-              `rounded-md px-3 py-2 text-sm font-medium ${
-                isActive ? 'bg-brand-ink text-brand-paper' : 'hover:bg-black/10'
-              }`
-            }
-          >
-            Projects
-          </NavLink>
-                    <NavLink
-            to="/dashboard/assets"
-            className={({ isActive }) =>
-              `rounded-md px-3 py-2 text-sm font-medium ${
-                isActive ? 'bg-brand-ink text-brand-paper' : 'hover:bg-black/10'
-              }`
-            }
-          >
-            Assets
-          </NavLink>
-          {plannedItems.map((item) => (
-            <span
-              key={item}
-              aria-disabled="true"
-              className="flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm text-neutral-700"
+          {navItems.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) =>
+                `rounded-md px-3 py-2 text-sm font-medium ${
+                  isActive ? 'bg-brand-ink text-brand-paper' : 'hover:bg-black/10'
+                }`
+              }
             >
-              {item}
-              <StatusBadge tone="planned" label="Planned" />
-            </span>
+              {item.label}
+            </NavLink>
           ))}
         </nav>
 

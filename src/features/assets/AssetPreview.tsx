@@ -52,5 +52,12 @@ export function AssetPreview({ asset }: { asset: Asset }) {
       </audio>
     )
   }
+  if (asset.kind === 'video') {
+    return (
+      <video controls playsInline src={state.url} className="max-h-[360px] max-w-full rounded-md bg-black">
+        Your browser does not support video playback.
+      </video>
+    )
+  }
   return <img src={state.url} alt={asset.originalName} className="max-h-[360px] max-w-full rounded-md" />
 }

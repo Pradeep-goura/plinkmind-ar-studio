@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { Skeleton } from '../../components/ui/Skeleton'
-import { TextField } from '../../components/ui/TextField'
 import { errorMessage } from '../../lib/utils/errors'
 import { firstError, projectNameSchema } from '../../lib/validation/forms'
 import type { Project, ProjectStatus, TrackingMode } from '../../types/project'
@@ -11,17 +9,21 @@ import { listAssets } from '../assets/assetsApi'
 import { useAuth } from '../auth/useAuth'
 import { listPublishInfo, publishProject, unpublishProject } from '../publishing/publishApi'
 import type { PublishInfo } from '../publishing/publishApi'
+import { CreateProjectModal } from './CreateProjectModal'
 import { OnboardingChecklist } from './OnboardingChecklist'
 import { buildOnboardingSteps } from './onboardingSteps'
 import { ProjectCard } from './ProjectCard'
 import {
+  acceptPendingInvites,
   createProject,
   deleteProject,
   duplicateProject,
   getWorkspaceId,
   listProjects,
+  listWorkspaceAnalytics,
   renameProject,
 } from './projectsApi'
+import type { ProjectAnalytics } from './projectsApi'
 
 type LoadState =
   | { status: 'loading' }
@@ -31,6 +33,7 @@ type LoadState =
       workspaceId: string
       projects: Project[]
       publish: PublishInfo[]
+      analytics: Map<string, ProjectAnalytics>
       assetCount: number
     }
 
@@ -42,6 +45,7 @@ export function ProjectManager() {
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [notice, setNotice] = useState<NoticeState | null>(null)
   const [busy, setBusy] = useState(false)
+  const [createOpen, setCreateOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | ProjectStatus>('all')
 
@@ -51,14 +55,16 @@ export function ProjectManager() {
 
     async function load(id: string) {
       try {
+        await acceptPendingInvites()
         const [workspaceId, projects, publish, assets] = await Promise.all([
           getWorkspaceId(id),
           listProjects(),
           listPublishInfo(),
           listAssets(),
         ])
+        const analytics = await listWorkspaceAnalytics(workspaceId)
         if (!ignore) {
-          setState({ status: 'ready', workspaceId, projects, publish, assetCount: assets.length })
+          setState({ status: 'ready', workspaceId, projects, publish, analytics, assetCount: assets.length })
         }
       } catch (error) {
         if (!ignore) setState({ status: 'error', message: errorMessage(error) })
@@ -95,24 +101,20 @@ export function ProjectManager() {
     }
   }
 
-  function handleCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function handleCreate(rawName: string, mode: TrackingMode) {
     if (state.status !== 'ready') return
     const workspaceId = state.workspaceId
-    const form = event.currentTarget
-    const data = new FormData(form)
-    const parsed = projectNameSchema.safeParse(String(data.get('name') ?? ''))
+    const parsed = projectNameSchema.safeParse(rawName)
     if (!parsed.success) {
       setNotice({ tone: 'error', text: firstError(parsed.error) })
       return
     }
     const name = parsed.data
-    const mode: TrackingMode = data.get('tracking') === 'image' ? 'image' : 'surface'
 
     void runAction(async () => {
       const project = await createProject(workspaceId, name, mode)
       changeProjects((list) => [project, ...list])
-      form.reset()
+      setCreateOpen(false)
       return `Created "${project.name}".`
     })
   }
@@ -223,23 +225,20 @@ export function ProjectManager() {
     <div className="space-y-6">
       <OnboardingChecklist steps={steps} />
 
-      <form onSubmit={handleCreate} className="grid gap-3 rounded-card bg-brand-paper p-5 sm:grid-cols-[1fr_220px_auto] sm:items-end">
-        <TextField id="new-project-name" name="name" label="New project name" required />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-brand-paper p-5">
         <div>
-          <label htmlFor="new-project-tracking" className="mb-1 block text-sm font-medium">
-            Tracking mode
-          </label>
-          <select
-            id="new-project-tracking"
-            name="tracking"
-            className="w-full rounded-md border border-neutral-500 bg-brand-paper px-3 py-2"
-          >
-            <option value="surface">Surface placement</option>
-            <option value="image">Image target (planned)</option>
-          </select>
+          <h2 className="text-lg font-semibold">Projects</h2>
+          <p className="text-sm text-neutral-700">Create SLAM, QR code, Photo, 360°, or Face Tracking AR experiences.</p>
         </div>
-        <Button type="submit" disabled={busy}>Create project</Button>
-      </form>
+        <Button type="button" onClick={() => setCreateOpen(true)}>+ Create a new project</Button>
+      </div>
+
+      <CreateProjectModal
+        open={createOpen}
+        busy={busy}
+        onClose={() => setCreateOpen(false)}
+        onCreate={handleCreate}
+      />
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
@@ -286,6 +285,7 @@ export function ProjectManager() {
               key={project.id}
               project={project}
               publishInfo={state.publish.find((item) => item.projectId === project.id)}
+              analytics={state.analytics.get(project.id)}
               busy={busy}
               onRename={(name) => handleRename(project, name)}
               onDuplicate={() => handleDuplicate(project)}

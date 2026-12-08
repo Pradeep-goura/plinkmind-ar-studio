@@ -8,7 +8,7 @@ const columns = 'id, workspace_id, kind, original_name, storage_path, mime_type,
 const assetRowSchema = z.object({
   id: z.string(),
   workspace_id: z.string(),
-  kind: z.enum(['model', 'audio', 'image']),
+  kind: z.enum(['model', 'audio', 'image', 'video']),
   original_name: z.string(),
   storage_path: z.string(),
   mime_type: z.string(),

@@ -5,10 +5,13 @@ import { StatusBadge } from '../../components/ui/StatusBadge'
 import type { Project } from '../../types/project'
 import type { PublishInfo } from '../publishing/publishApi'
 import { PublishPanel } from '../publishing/PublishPanel'
+import type { ProjectAnalytics } from './projectsApi'
+import { TRACKING_MODE_LABELS } from './trackingModes'
 
 type ProjectCardProps = {
   project: Project
   publishInfo: PublishInfo | undefined
+  analytics?: ProjectAnalytics
   busy: boolean
   onRename: (name: string) => void
   onDuplicate: () => void
@@ -19,13 +22,8 @@ type ProjectCardProps = {
 
 type Mode = 'view' | 'rename' | 'delete'
 
-const trackingLabels = {
-  surface: 'Surface placement',
-  image: 'Image target',
-}
-
 export function ProjectCard(props: ProjectCardProps) {
-  const { project, publishInfo, busy, onRename, onDuplicate, onDelete, onPublish, onUnpublish } = props
+  const { project, publishInfo, analytics, busy, onRename, onDuplicate, onDelete, onPublish, onUnpublish } = props
   const [mode, setMode] = useState<Mode>('view')
 
   function submitRename(event: FormEvent<HTMLFormElement>) {
@@ -45,13 +43,19 @@ export function ProjectCard(props: ProjectCardProps) {
       </div>
       <h3 className="break-words text-lg font-semibold">{project.name}</h3>
       <p className="mt-1 text-sm text-neutral-700">
-        {trackingLabels[project.trackingMode]} · Updated{' '}
+        {TRACKING_MODE_LABELS[project.trackingMode]} · Updated{' '}
         {new Date(project.updatedAt).toLocaleDateString('en-IN', {
           day: 'numeric',
           month: 'short',
           year: 'numeric',
         })}
       </p>
+      {analytics && (
+        <p className="mt-1 text-xs text-neutral-600">
+          {analytics.views} views · {analytics.arStarts} AR starts
+          {analytics.targetFounds > 0 && ` · ${analytics.targetFounds} target locks`}
+        </p>
+      )}
 
       {mode === 'rename' && (
         <form className="mt-4 space-y-2" onSubmit={submitRename}>

@@ -1,6 +1,7 @@
 import type { Asset } from '../../types/asset'
 import { NumberField } from './NumberField'
-import { renameObject, setAudioSettings, setTransform, setVisible } from './sceneOps'
+import { renameObject, setAudioSettings, setMediaSettings, setTransform, setVisible } from './sceneOps'
+import { isVisualObject } from './sceneSchema'
 import type { Scene, SceneObject } from './sceneSchema'
 
 type Vec3 = [number, number, number]
@@ -76,7 +77,7 @@ export function PropertiesPanel({ scene, object, asset, onChange }: PropertiesPa
         Visible
       </label>
 
-      {object.type === 'model' &&
+      {isVisualObject(object) &&
         groups.map((group) => (
           <fieldset key={group.key}>
             <legend className="mb-1 text-sm font-medium">{group.label}</legend>
@@ -104,6 +105,43 @@ export function PropertiesPanel({ scene, object, asset, onChange }: PropertiesPa
             </div>
           </fieldset>
         ))}
+
+      {(object.type === 'image' || object.type === 'video') && (
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="prop-opacity" className="mb-1 block text-sm font-medium">
+              Opacity: {Math.round(object.opacity * 100)}%
+            </label>
+            <input
+              id="prop-opacity"
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={object.opacity}
+              onChange={(event) =>
+                onChange(
+                  setMediaSettings(scene, object.id, { opacity: Number(event.target.value) }),
+                  `${object.id}:opacity`,
+                )
+              }
+              className="w-full"
+            />
+          </div>
+          {object.type === 'video' && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={object.loop}
+                onChange={(event) =>
+                  onChange(setMediaSettings(scene, object.id, { loop: event.target.checked }))
+                }
+              />
+              Loop video
+            </label>
+          )}
+        </div>
+      )}
 
       {object.type === 'audio' && (
         <>

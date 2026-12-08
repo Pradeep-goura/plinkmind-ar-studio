@@ -50,6 +50,14 @@ describe('detectFileType', () => {
     expect((await detectFileType(blobOf([0xff, 0xfb, 0x90, 0x00])))?.mimeType).toBe('audio/mpeg')
   })
 
+  it('detects MP4 with an ftyp box', async () => {
+    expect((await detectFileType(blobOf([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70])))?.mimeType).toBe('video/mp4')
+  })
+
+  it('detects WebM with an EBML header', async () => {
+    expect((await detectFileType(blobOf([0x1a, 0x45, 0xdf, 0xa3])))?.mimeType).toBe('video/webm')
+  })
+
   it('returns null for a plain text file', async () => {
     const text = new Blob(['hello world, this is not a model'])
     expect(await detectFileType(text)).toBeNull()

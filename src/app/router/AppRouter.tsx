@@ -15,7 +15,9 @@ import { PrivacyPage } from '../../pages/PrivacyPage'
 import { PublicExperiencePage } from '../../pages/PublicExperiencePage'
 import { RegisterPage } from '../../pages/RegisterPage'
 import { ResetPasswordPage } from '../../pages/ResetPasswordPage'
+import { SettingsPage } from '../../pages/SettingsPage'
 import { SignInPage } from '../../pages/SignInPage'
+import { TeamPage } from '../../pages/TeamPage'
 import { TermsPage } from '../../pages/TermsPage'
 
 // The AR lab pulls in all of Three.js, so it is only downloaded when someone opens it.
@@ -57,6 +59,8 @@ export function AppRouter() {
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/dashboard/assets" element={<AssetsPage />} />
+          <Route path="/dashboard/team" element={<TeamPage />} />
+          <Route path="/dashboard/settings" element={<SettingsPage />} />
         </Route>
       </Route>
     </Routes>

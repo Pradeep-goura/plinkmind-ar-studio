@@ -10,7 +10,8 @@ import { AssetPreview } from './AssetPreview'
 import { AssetRow } from './AssetRow'
 import { deleteAsset, listAssets } from './assetsApi'
 import { MAX_FILE_BYTES, formatBytes } from './fileRules'
-import { getUploadWarnings } from './glbTextures'
+import { optimizeGlbTextures } from './glbOptimizer'
+import { MAX_RECOMMENDED_TEXTURE_PX, getUploadWarnings, inspectGlbTextures } from './glbTextures'
 import { uploadAsset } from './uploadAsset'
 import { Skeleton } from '../../components/ui/Skeleton'
 
@@ -29,6 +30,8 @@ export function AssetManager() {
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<number | null>(null)
   const [warning, setWarning] = useState('')
+  const [queuedFile, setQueuedFile] = useState<File | null>(null)
+  const [hasOversizedTextures, setHasOversizedTextures] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const fileCheckRef = useRef(0)
 
@@ -60,14 +63,49 @@ export function AssetManager() {
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const checkId = ++fileCheckRef.current
-    const file = event.target.files?.[0]
+    const file = event.target.files?.[0] ?? null
+    setQueuedFile(file)
+    setHasOversizedTextures(false)
     if (!file) {
       setWarning('')
       return
     }
-    const warnings = await getUploadWarnings(file).catch(() => [])
+    const [warnings, textures] = await Promise.all([
+      getUploadWarnings(file).catch(() => []),
+      inspectGlbTextures(file).catch(() => []),
+    ])
     if (fileCheckRef.current === checkId) {
       setWarning(warnings.join(' '))
+      setHasOversizedTextures(
+        textures.some((t) => t.width > MAX_RECOMMENDED_TEXTURE_PX || t.height > MAX_RECOMMENDED_TEXTURE_PX),
+      )
+    }
+  }
+
+  async function handleOptimizeQueuedGlb() {
+    if (!queuedFile) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const { blob, resizedCount } = await optimizeGlbTextures(queuedFile, MAX_RECOMMENDED_TEXTURE_PX)
+      if (resizedCount === 0) {
+        setHasOversizedTextures(false)
+        setNotice({ tone: 'success', text: 'No oversized textures needed resizing.' })
+        return
+      }
+      const nextFile = new File([blob], queuedFile.name, { type: 'model/gltf-binary' })
+      setQueuedFile(nextFile)
+      setHasOversizedTextures(false)
+      const warnings = await getUploadWarnings(nextFile).catch(() => [])
+      setWarning(warnings.join(' '))
+      setNotice({
+        tone: 'success',
+        text: `Resized ${resizedCount} texture(s) to <= ${MAX_RECOMMENDED_TEXTURE_PX} px (new size: ${formatBytes(nextFile.size)}). Click Upload to save.`,
+      })
+    } catch (error) {
+      setNotice({ tone: 'error', text: errorMessage(error) })
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -77,7 +115,7 @@ export function AssetManager() {
     const workspaceId = state.workspaceId
     const form = event.currentTarget
     const input = form.elements.namedItem('file') as HTMLInputElement | null
-    const file = input?.files?.[0]
+    const file = queuedFile ?? input?.files?.[0]
     if (!file) {
       setNotice({ tone: 'error', text: 'Choose a file first.' })
       return
@@ -90,6 +128,8 @@ export function AssetManager() {
       const asset = await uploadAsset({ file, workspaceId, onProgress: setProgress })
       changeAssets((list) => [asset, ...list])
       form.reset()
+      setQueuedFile(null)
+      setHasOversizedTextures(false)
       setWarning('')
       setNotice({ tone: 'success', text: `Uploaded "${asset.originalName}".` })
     } catch (error) {
@@ -150,16 +190,25 @@ export function AssetManager() {
             id="asset-file"
             name="file"
             type="file"
-            accept=".glb,.mp3,.ogg,.png,.jpg,.jpeg,.webp"
+            accept=".glb,.mp3,.ogg,.png,.jpg,.jpeg,.webp,.mp4,.webm"
             onChange={(event) => void handleFileChange(event)}
             className="block w-full text-sm"
           />
           <p className="mt-1 text-sm text-neutral-700">
-                        3D model (GLB), audio (MP3, OGG) or image (PNG, JPEG, WebP). Maximum {formatBytes(MAX_FILE_BYTES)} each.
+            3D model (GLB), audio (MP3, OGG), image (PNG, JPEG, WebP) or video (MP4, WebM). Maximum {formatBytes(MAX_FILE_BYTES)} each.
             Use MP3 for sound: OGG often does not play on iPhone.
           </p>
         </div>
-        {warning && <Notice tone="warning">{warning}</Notice>}
+        {warning && (
+          <div className="space-y-2">
+            <Notice tone="warning">{warning}</Notice>
+            {hasOversizedTextures && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => void handleOptimizeQueuedGlb()}>
+                Optimize oversized textures (&le; {MAX_RECOMMENDED_TEXTURE_PX} px)
+              </Button>
+            )}
+          </div>
+        )}
         {progress !== null && (
           <div>
             <progress value={progress} max={100} className="w-full" aria-label="Upload progress" />

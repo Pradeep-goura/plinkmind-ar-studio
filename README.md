@@ -40,21 +40,25 @@ model in their room with AR.
 | Auth | Forgot and reset password | 🟡 | Email delivery is not reliable (see 8) |
 | Auth | Clear reason when sign-in fails | 🟡 | Code written; owner saw "Something went wrong" (see 8) |
 | Projects | Create, rename, duplicate, delete (with confirmation), search, filter | ✅ | Duplicate copies the scene |
+| Projects | 6-mode project picker (`QR`, `Photo`, `SLAM`, `AR 360°`, `Face`, `Geo Tracking` disabled) | 🟡 | Code built (`create_project` accepts the 5 active modes after running `20261208000000_phase7_modes_and_media.sql`) |
 | Projects | "Getting started" checklist from real data | 🟡 | Fixed after a lint/build error; confirm |
+| Team & Settings | Sidebar `Team` (invites, roles, member management) and `Settings` (profile, workspace name, storage) | 🟡 | Built; `Planned` badges removed; requires `20261208000000_phase7_modes_and_media.sql` in Supabase |
 | Assets | Upload GLB, MP3, OGG, PNG, JPEG, WebP up to 50 MB with progress | ✅ | Magic-byte check, resumable upload |
+| Assets | Upload MP4/WebM video + warn & one-click resize for GLB textures over 2048 px | 🟡 | Code built; video upload in Supabase Storage/SQL requires `20261208000000_phase7_modes_and_media.sql` |
 | Assets | Preview, delete, storage used | ✅ | An asset used by a live experience cannot be deleted |
-| Editor | Scene with model and audio objects, hierarchy, properties | ✅ | |
+| Editor | Scene with model, image, video, and audio objects, hierarchy, properties, direct Publish & target image picker | 🟡 | Visual image/video objects & direct publish built; test on real phones after SQL migration |
 | Editor | 3D viewport with move/rotate/scale handles (W/E/R), snap, frame | ✅ | |
 | Editor | Undo/redo, autosave, conflict warning, keyboard shortcuts | ✅ | |
 | Publishing | Immutable published versions, stable link, unpublish, republish | ✅ | Editing a draft never changes a live version |
-| Publishing | QR code (show, download PNG), copy link | ✅ | QR scanned from a phone worked |
+| Publishing | QR code (show, download PNG + AR target card), copy link | 🟡 | Base QR confirmed; printable AR QR card added locally |
+| Publishing | Privacy-conscious analytics counters (opens, AR starts, tracking found) | 🟡 | RPC & dashboard wiring built; requires `20261208000000_phase7_modes_and_media.sql` |
 | Public page | `/experience/:slug`: 3D view, sound, device check | ✅ | Works without login |
-| Public page | "View in AR" through Google model-viewer | ✅ | Worked on a realme 6 Pro (Android 11). Shows the FIRST visible model only; position, rotation and scale are not applied |
+| Public page | AR players for SLAM (WebXR + model-viewer), QR, Photo (`mind-ar`), AR 360° (`OrientationLook`), Face (`mind-ar` + MediaPipe) | 🟡 | SLAM Quick Look/model-viewer worked on Android; QR, Photo, 360°, Face, and WebXR pinch/drag built and need real-phone testing |
 | Public page | Tap-to-load for large models, in-app browser warning | 🟡 | Added after an iPhone crash (see 8) |
 | Diagnostics | `/diag`: device and network report | ✅ | Seen on a computer; not yet run on the failing phones |
-| AR lab | `/lab/ar/:slug`: our own WebXR player, whole scene, size and rotate sliders | 🧪 | Not confirmed on a real phone yet |
-| Deploy | Cloudflare Workers static assets, auto-build from GitHub `main` | ✅ | |
-| Tests | 105 unit tests (111 after the sign-in error tests) | ✅ | Automated tests use no real phone |
+| AR lab | `/lab/ar/:slug`: whole-scene WebXR player with size/rotate sliders + pinch/drag | 🧪 | Pinch/drag + media support added; not confirmed on a real phone yet |
+| Deploy | Cloudflare Workers static assets, auto-build from GitHub `main` | ✅ | CSP headers added in `public/_headers` |
+| Tests | 124 unit tests (`vitest run`, 18 files) | ✅ | Automated tests use no real phone |
 | Security | Row Level Security on every table, SQL isolation tests | ✅ | Tests passed for projects, assets, scenes and publishing |
 
 Not available on iPhone: WebXR AR. Sources disagree, and the newest ones say iPhone Safari does
@@ -253,27 +257,27 @@ by hand (on a real phone when it touches AR), record the result, then stop and r
 - [ ] Verify the closed beta lock with the sign-up test, and keep the result
 
 ### Milestone B: phones and large models
-- [ ] Warn at upload when a GLB has textures larger than 2048 px (read the GLB header)
-- [ ] Optional: a simple optimizer (resize textures, convert colour textures to JPEG)
+- [x] Warn at upload when a GLB has textures larger than 2048 px (read the GLB header)
+- [x] Optional: a simple optimizer (resize textures, convert colour textures to JPEG)
 - [ ] Test the public page and sound on a real iPhone (use MP3; OGG often fails on iPhone)
 - [ ] Measure frame rate and memory on a mid-range Android phone
 - [ ] Record every real test in `docs/device-matrix.md`
 
 ### Milestone C: AR that uses the whole scene
 - [ ] Test the lab page (`/lab/ar/:slug`) on real Android phones; fix what fails
-- [ ] Move the lab player into the product (apply position, rotation, scale, sound, several objects)
+- [x] Move the lab player into the product (apply position, rotation, scale, sound, several objects) *(code built; needs real-phone test)*
 - [ ] Decide the iPhone path (Quick Look with a single model, or build a USDZ for the whole scene)
-- [ ] Pinch and drag gestures for size and rotation; wall placement is out of scope for now
+- [x] Pinch and drag gestures for size and rotation; wall placement is out of scope for now *(code built; needs real-phone test)*
 
 ### Milestone D: image-target AR
-- [ ] Research MindAR and alternatives: license, React and Three.js fit, mobile limits
-- [ ] Target image upload, suitability check, registration, anchored content
-- [ ] Handle camera permission, tracking loss, orientation, unsupported browsers
+- [x] Research MindAR and alternatives: license, React and Three.js fit, mobile limits *(integrated `mind-ar` + local MediaPipe WASM/model)*
+- [x] Target image upload, suitability check, registration, anchored content *(QR/Photo/Face/AR 360° code built; needs real-phone test & SQL migration)*
+- [x] Handle camera permission, tracking loss, orientation, unsupported browsers *(code built; needs real-phone test)*
 
 ### Milestone E: hardening before real clients
 - [ ] Re-check uploaded files on the server when publishing (Edge Function, magic bytes)
-- [ ] Re-validate scene number ranges when publishing
-- [ ] Content-Security-Policy, rate limits, backups and recovery notes
+- [x] Re-validate scene number ranges when publishing *(added in `20261208000000_phase7_modes_and_media.sql` — run SQL in Supabase)*
+- [x] Content-Security-Policy (in `public/_headers`), while rate limits, backups and recovery notes remain pending
 - [ ] Accessibility pass (keyboard, contrast, focus, screen reader)
 - [ ] Clean up storage files left by deleted workspaces or interrupted uploads
 - [ ] Legal review of Privacy and Terms; licenses of Three.js (MIT), Draco decoder (Apache-2.0),
@@ -281,11 +285,11 @@ by hand (on a real phone when it touches AR), record the result, then stop and r
 - [ ] Decide whether to keep the `/diag` page
 
 ### Milestone F: growth features
-- [ ] Image and video objects in scenes (only when they can be saved, previewed and published)
+- [x] Image and video objects in scenes (saved, previewed and published; video uploads require `20261208000000_phase7_modes_and_media.sql`)
 - [ ] glTF with separate files; Draco or Meshopt compression guidance
-- [ ] Project thumbnails; preview before publish; publish from the editor
-- [ ] Privacy-conscious analytics: opened, viewer started, AR started, tracking worked
-- [ ] Team invites and several workspaces; project and storage quotas; admin tools
+- [x] Direct publish from the editor *(project thumbnails & pre-publish draft modal preview remain optional)*
+- [x] Privacy-conscious analytics: opened, AR started, tracking worked *(wired via `record_experience_event` in `20261208000000_phase7_modes_and_media.sql`)*
+- [x] Team invites and settings page; storage usage summary *(quotas, multiple workspaces, billing & admin tools remain)*
 - [ ] Subscription plans, white-label (only after the core is reliable and a provider and costs
       are approved)
 - [ ] Landing page extras: enquiry form (only if it really sends mail), real customer content only

@@ -13,6 +13,7 @@ const labels: Record<SaveLabel, string> = {
 
 type EditorToolbarProps = {
   projectName: string
+  trackingLabel: string
   canUndo: boolean
   canRedo: boolean
   onUndo: () => void
@@ -20,10 +21,24 @@ type EditorToolbarProps = {
   saveLabel: SaveLabel
   saveMessage: string
   onRetry: () => void
+  publishing: boolean
+  onPublish: () => void
 }
 
 export function EditorToolbar(props: EditorToolbarProps) {
-  const { projectName, canUndo, canRedo, onUndo, onRedo, saveLabel, saveMessage, onRetry } = props
+  const {
+    projectName,
+    trackingLabel,
+    canUndo,
+    canRedo,
+    onUndo,
+    onRedo,
+    saveLabel,
+    saveMessage,
+    onRetry,
+    publishing,
+    onPublish,
+  } = props
 
   return (
     <header className="border-b border-black/10 bg-brand-paper">
@@ -31,10 +46,16 @@ export function EditorToolbar(props: EditorToolbarProps) {
         <Link to="/dashboard" className="text-sm font-medium underline">
           Back to projects
         </Link>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold">{projectName}</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-lg font-semibold">{projectName}</h1>
+          <p className="text-xs text-neutral-700">{trackingLabel}</p>
+        </div>
         <Button variant="outline" disabled={!canUndo} onClick={onUndo}>Undo</Button>
         <Button variant="outline" disabled={!canRedo} onClick={onRedo}>Redo</Button>
         <p aria-live="polite" className="text-sm font-medium">{labels[saveLabel]}</p>
+        <Button disabled={publishing || saveLabel === 'saving'} onClick={onPublish}>
+          {publishing ? 'Publishing...' : 'Publish'}
+        </Button>
       </div>
 
       {saveLabel === 'error' && (

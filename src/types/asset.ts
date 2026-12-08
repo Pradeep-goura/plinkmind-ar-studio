@@ -1,4 +1,4 @@
-export type AssetKind = 'model' | 'audio' | 'image'
+export type AssetKind = 'model' | 'audio' | 'image' | 'video'
 
 export type Asset = {
   id: string

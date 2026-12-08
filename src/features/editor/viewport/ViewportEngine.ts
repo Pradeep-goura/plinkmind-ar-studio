@@ -2,13 +2,10 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
-import type { ModelObject } from '../sceneSchema'
-import { toRadians, toSceneTransform } from './transformMath'
+import type { VisualObject } from '../sceneSchema'
+import { toSceneTransform } from './transformMath'
 import type { ModelTransform, Vec3 } from './transformMath'
+import { applyVisualTransform, createSharedVisualLoader, disposeObject3D } from './visualLoader'
 
 export type TransformMode = 'translate' | 'rotate' | 'scale'
 
@@ -25,30 +22,17 @@ type EngineOptions = {
   showGrid?: boolean
   environment?: boolean // soft all-round lighting, for a more realistic look
   autoRotate?: boolean // slowly turns until the visitor touches it
-    scrollFriendly?: boolean // vertical swipes scroll the page instead of turning the model
+  scrollFriendly?: boolean // vertical swipes scroll the page instead of turning the model
 }
 
 type Entry = {
   id: string
   assetId: string
+  kind: VisualObject['type']
   group: THREE.Group
   placeholder: THREE.Mesh
+  content: THREE.Object3D | null
   state: 'pending' | 'loading' | 'ready' | 'error'
-}
-
-function disposeObject(root: THREE.Object3D) {
-  root.traverse((node) => {
-    if (node instanceof THREE.Mesh) {
-      node.geometry.dispose()
-      const materials = Array.isArray(node.material) ? node.material : [node.material]
-      for (const material of materials) {
-        for (const value of Object.values(material)) {
-          if (value instanceof THREE.Texture) value.dispose()
-        }
-        material.dispose()
-      }
-    }
-  })
 }
 
 // All Three.js work lives here, outside React, so nothing re-renders on every frame.
@@ -63,9 +47,7 @@ export class ViewportEngine {
   private readonly transform: TransformControls
   private readonly raycaster = new THREE.Raycaster()
   private readonly entries = new Map<string, Entry>()
-  private readonly templates = new Map<string, Promise<THREE.Object3D>>()
-  private readonly draco = new DRACOLoader()
-  private readonly loader = new GLTFLoader()
+  private readonly visualLoader = createSharedVisualLoader()
   private readonly observer: ResizeObserver
   private readonly placeholderGeometry = new THREE.BoxGeometry(1, 1, 1)
   private readonly pendingMaterial = new THREE.MeshBasicMaterial({ color: 0x4f7cff, transparent: true, opacity: 0.3 })
@@ -74,6 +56,7 @@ export class ViewportEngine {
   private resumeTimer: number | undefined
   private pointerStart: { x: number; y: number } | null = null
   private needsRender = true
+  private hasVideo = false
   private disposed = false
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks, options: EngineOptions = {}) {
@@ -116,10 +99,6 @@ export class ViewportEngine {
       if (!dragging) this.commitTransform()
     })
 
-    this.draco.setDecoderPath('/draco/gltf/')
-    this.loader.setDRACOLoader(this.draco)
-    this.loader.setMeshoptDecoder(MeshoptDecoder)
-
     canvas.addEventListener('pointerdown', this.handlePointerDown)
     canvas.addEventListener('pointerup', this.handlePointerUp)
 
@@ -129,7 +108,7 @@ export class ViewportEngine {
 
     this.renderer.setAnimationLoop(() => {
       const moved = this.orbit.update()
-      if (!this.needsRender && !moved) return
+      if (!this.needsRender && !moved && !this.hasVideo) return
       this.needsRender = false
       this.renderer.render(this.scene, this.camera)
     })
@@ -224,30 +203,14 @@ export class ViewportEngine {
     this.callbacks.onTransformEnd(id, toSceneTransform(position, rotation, scale))
   }
 
-  private applyTransform(group: THREE.Group, object: ModelObject) {
-    group.position.set(...object.position)
-    const rotation = toRadians(object.rotation)
-    group.rotation.set(rotation[0], rotation[1], rotation[2])
-    group.scale.set(...object.scale)
-  }
-
-  private createEntry(object: ModelObject): Entry {
+  private createEntry(object: VisualObject): Entry {
     const group = new THREE.Group()
     group.userData.objectId = object.id
     const placeholder = new THREE.Mesh(this.placeholderGeometry, this.pendingMaterial)
     placeholder.position.y = 0.5
     group.add(placeholder)
     this.scene.add(group)
-    return { id: object.id, assetId: object.assetId, group, placeholder, state: 'pending' }
-  }
-
-  private getTemplate(assetId: string, url: string): Promise<THREE.Object3D> {
-    let template = this.templates.get(assetId)
-    if (!template) {
-      template = this.loader.loadAsync(url).then((gltf) => gltf.scene)
-      this.templates.set(assetId, template)
-    }
-    return template
+    return { id: object.id, assetId: object.assetId, kind: object.type, group, placeholder, content: null, state: 'pending' }
   }
 
   private markError(entry: Entry) {
@@ -256,7 +219,7 @@ export class ViewportEngine {
     this.requestRender()
   }
 
-  // Tells the page when every model has either loaded or failed.
+  // Tells the page when every visual object has either loaded or failed.
   private notifyIfSettled() {
     if (this.disposed) return
     for (const entry of this.entries.values()) {
@@ -265,19 +228,21 @@ export class ViewportEngine {
     this.callbacks.onSettled?.()
   }
 
-  private startLoad(entry: Entry, url: string) {
+  private startLoad(entry: Entry, object: VisualObject, url: string) {
     entry.state = 'loading'
-    this.getTemplate(entry.assetId, url)
-      .then((template) => {
+    this.visualLoader
+      .loadVisualObject(object, url)
+      .then((content) => {
         if (this.disposed || this.entries.get(entry.id) !== entry) return
         entry.group.remove(entry.placeholder)
-        entry.group.add(SkeletonUtils.clone(template))
+        entry.content = content
+        entry.group.add(content)
         entry.state = 'ready'
         this.requestRender()
         this.notifyIfSettled()
       })
       .catch((error: unknown) => {
-        console.error('Model load failed', error)
+        console.error('Asset load failed', error)
         if (this.disposed) return
         this.markError(entry)
         this.callbacks.onAssetFailed(entry.assetId)
@@ -285,8 +250,9 @@ export class ViewportEngine {
       })
   }
 
-  syncObjects(objects: ModelObject[], urls: ReadonlyMap<string, string>, missing: ReadonlySet<string>) {
+  syncObjects(objects: VisualObject[], urls: ReadonlyMap<string, string>, missing: ReadonlySet<string>) {
     const keep = new Set<string>()
+    this.hasVideo = objects.some((object) => object.type === 'video' && object.visible)
 
     for (const object of objects) {
       keep.add(object.id)
@@ -295,14 +261,22 @@ export class ViewportEngine {
 
       // Do not fight the user while they are dragging this very object.
       const beingDragged = this.transform.dragging && this.transform.object === entry.group
-      if (!beingDragged) this.applyTransform(entry.group, object)
+      if (!beingDragged) applyVisualTransform(entry.group, object)
+
+      if ((object.type === 'image' || object.type === 'video') && entry.content instanceof THREE.Mesh) {
+        const mat = entry.content.material
+        if (mat instanceof THREE.MeshBasicMaterial) mat.opacity = object.opacity
+        if (object.type === 'video' && mat instanceof THREE.MeshBasicMaterial && mat.map instanceof THREE.VideoTexture) {
+          mat.map.image.loop = object.loop
+        }
+      }
 
       entry.group.visible = object.visible
       if (!object.visible && this.transform.object === entry.group) this.transform.detach()
 
       if (entry.state === 'pending') {
         const url = urls.get(object.assetId)
-        if (url) this.startLoad(entry, url)
+        if (url) this.startLoad(entry, object, url)
         else if (missing.has(object.assetId)) this.markError(entry)
       }
     }
@@ -310,6 +284,7 @@ export class ViewportEngine {
     for (const [id, entry] of this.entries) {
       if (keep.has(id)) continue
       if (this.transform.object === entry.group) this.transform.detach()
+      disposeObject3D(entry.group)
       this.scene.remove(entry.group)
       this.entries.delete(id)
     }
@@ -388,14 +363,11 @@ export class ViewportEngine {
     this.transform.detach()
     this.transform.dispose()
     this.orbit.dispose()
-    this.templates.forEach((template) => {
-      void template.then(disposeObject).catch(() => undefined)
-    })
+    this.visualLoader.dispose()
     this.placeholderGeometry.dispose()
     this.pendingMaterial.dispose()
     this.errorMaterial.dispose()
     this.environmentTarget?.dispose()
-    this.draco.dispose()
     this.renderer.dispose()
     canvas.remove()
   }

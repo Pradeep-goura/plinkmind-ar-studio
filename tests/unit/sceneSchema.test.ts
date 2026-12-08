@@ -34,8 +34,15 @@ describe('parseScene', () => {
     expect(parseScene(sceneWith([audio]), 1).ok).toBe(true)
   })
 
+  it('accepts scenes with image, video, and targetAssetId', () => {
+    const image = { ...model, id: '22222222-2222-4222-8222-222222222222', type: 'image', name: 'Poster', opacity: 0.9 }
+    const video = { ...model, id: '33333333-3333-4333-8333-333333333333', type: 'video', name: 'Clip', opacity: 1 }
+    const base = sceneWith([image, video]) as Record<string, unknown>
+    expect(parseScene({ ...base, targetAssetId: '11111111-1111-4111-8111-111111111111' }, 1).ok).toBe(true)
+  })
+
   it('rejects an unknown object type', () => {
-    expect(parseScene(sceneWith([{ ...model, type: 'video' }]), 1).ok).toBe(false)
+    expect(parseScene(sceneWith([{ ...model, type: 'unknown_widget' }]), 1).ok).toBe(false)
   })
 
   it('rejects a scale of zero', () => {

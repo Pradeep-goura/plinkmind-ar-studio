@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { supabase } from '../../lib/supabase/client'
+import type { AssetKind } from '../../types/asset'
+import type { TrackingMode } from '../../types/project'
 import { createAssetUrl } from '../assets/assetsApi'
 import { parseScene } from '../editor/sceneSchema'
 import type { Scene } from '../editor/sceneSchema'
@@ -8,13 +10,13 @@ const publicSchema = z.object({
   slug: z.string(),
   version: z.number(),
   title: z.string(),
-  trackingMode: z.enum(['surface', 'image']),
+  trackingMode: z.enum(['surface', 'qr', 'image', 'ar360', 'face']),
   schemaVersion: z.number(),
   scene: z.unknown(),
   assets: z.array(
     z.object({
       id: z.string(),
-      kind: z.enum(['model', 'audio']),
+      kind: z.enum(['model', 'audio', 'image', 'video']),
       storagePath: z.string(),
       sizeBytes: z.number(),
     }),
@@ -23,7 +25,7 @@ const publicSchema = z.object({
 
 export type PublicAsset = {
   id: string
-  kind: 'model' | 'audio'
+  kind: AssetKind
   storagePath: string
   sizeBytes: number
 }
@@ -32,7 +34,7 @@ export type PublicExperience = {
   slug: string
   version: number
   title: string
-  trackingMode: 'surface' | 'image'
+  trackingMode: TrackingMode
   scene: Scene
   assets: PublicAsset[]
 }
@@ -65,6 +67,13 @@ export async function getPublicExperience(slug: string): Promise<PublicLoadResul
       assets: parsed.data.assets,
     },
   }
+}
+
+export function recordExperienceEvent(slug: string, event: 'view' | 'ar_start' | 'target_found'): void {
+  void supabase.rpc('record_experience_event', { p_slug: slug, p_event: event }).then(
+    () => undefined,
+    () => undefined,
+  )
 }
 
 // Temporary file links last 6 hours. A page left open longer needs a refresh.

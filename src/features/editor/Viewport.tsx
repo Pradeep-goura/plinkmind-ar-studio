@@ -4,7 +4,8 @@ import { Notice } from '../../components/ui/Notice'
 import { isWebGLAvailable } from '../../lib/utils/webgl'
 import type { Asset } from '../../types/asset'
 import { createAssetUrl } from '../assets/assetsApi'
-import type { ModelObject, Scene } from './sceneSchema'
+import { isVisualObject } from './sceneSchema'
+import type { Scene } from './sceneSchema'
 import { ViewportEngine } from './viewport/ViewportEngine'
 import type { TransformMode } from './viewport/ViewportEngine'
 import type { ModelTransform } from './viewport/transformMath'
@@ -37,17 +38,17 @@ export default function Viewport(props: ViewportProps) {
   const webglOk = useMemo(() => isWebGLAvailable(), [])
 
   const assetsById = useMemo(() => new Map(assets.map((asset) => [asset.id, asset])), [assets])
-  const modelObjects = useMemo(
-    () => scene.objects.filter((object): object is ModelObject => object.type === 'model'),
+  const visualObjects = useMemo(
+    () => scene.objects.filter(isVisualObject),
     [scene],
   )
   const missing = useMemo(() => {
     const ids = new Set<string>(failed)
-    for (const object of modelObjects) {
+    for (const object of visualObjects) {
       if (!assetsById.has(object.assetId)) ids.add(object.assetId)
     }
     return ids
-  }, [modelObjects, assetsById, failed])
+  }, [visualObjects, assetsById, failed])
 
   // Always call the latest callbacks without recreating the 3D engine.
   useEffect(() => {
@@ -69,28 +70,28 @@ export default function Viewport(props: ViewportProps) {
     }
   }, [webglOk])
 
-  // Create a private, temporary link for each model asset used in the scene.
+  // Create a private, temporary link for each visual asset used in the scene.
   useEffect(() => {
-    for (const object of modelObjects) {
+    for (const object of visualObjects) {
       const asset = assetsById.get(object.assetId)
       if (!asset || requestedRef.current.has(asset.id)) continue
       requestedRef.current.add(asset.id)
       createAssetUrl(asset.storagePath)
         .then((url) => setUrls((previous) => new Map(previous).set(asset.id, url)))
         .catch((error: unknown) => {
-          console.error('Could not create a model link', error)
+          console.error('Could not create a visual asset link', error)
           setFailed((previous) => new Set(previous).add(asset.id))
         })
     }
-  }, [modelObjects, assetsById])
+  }, [visualObjects, assetsById])
 
   useEffect(() => {
-    engineRef.current?.syncObjects(modelObjects, urls, missing)
-  }, [modelObjects, urls, missing])
+    engineRef.current?.syncObjects(visualObjects, urls, missing)
+  }, [visualObjects, urls, missing])
 
   useEffect(() => {
     engineRef.current?.setSelected(selectedId)
-  }, [selectedId, modelObjects])
+  }, [selectedId, visualObjects])
 
   useEffect(() => {
     engineRef.current?.setMode(mode)

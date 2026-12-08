@@ -1,10 +1,8 @@
 /// <reference types="webxr" />
 import * as THREE from 'three'
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
-import type { ModelObject } from '../editor/sceneSchema'
-import { toRadians } from '../editor/viewport/transformMath'
+import type { VisualObject } from '../editor/sceneSchema'
+import { applyVisualTransform, createSharedVisualLoader, disposeObject3D } from '../editor/viewport/visualLoader'
 import { clampUserScale, computeAutoFit } from './arMath'
-import { createModelLoader } from './modelLoader'
 
 export type ArPhase = 'idle' | 'searching' | 'aiming' | 'placed'
 export type ArLoadResult = { loaded: number; failed: number; autoFitted: boolean }
@@ -15,22 +13,7 @@ type ArCallbacks = { onPhase: (phase: ArPhase) => void }
 type AnchorLike = { anchorSpace: XRSpace; delete: () => void }
 type AnchorHit = { createAnchor?: () => Promise<AnchorLike> }
 
-function disposeObject(root: THREE.Object3D) {
-  root.traverse((node) => {
-    if (node instanceof THREE.Mesh) {
-      node.geometry.dispose()
-      const materials = Array.isArray(node.material) ? node.material : [node.material]
-      for (const material of materials) {
-        for (const value of Object.values(material)) {
-          if (value instanceof THREE.Texture) value.dispose()
-        }
-        material.dispose()
-      }
-    }
-  })
-}
-
-// Experimental WebXR "place the whole scene on a surface" player.
+// WebXR "place the whole scene on a surface" player (models, images, videos).
 // All Three.js and WebXR work lives here, outside React.
 export class ArSessionEngine {
   private readonly callbacks: ArCallbacks
@@ -42,7 +25,7 @@ export class ArSessionEngine {
   private readonly reticleGeometry = new THREE.RingGeometry(0.12, 0.16, 32).rotateX(-Math.PI / 2)
   private readonly reticleMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff })
   private readonly reticle: THREE.Mesh
-  private readonly modelLoader = createModelLoader()
+  private readonly visualLoader = createSharedVisualLoader()
   private session: XRSession | null = null
   private hitTestSource: XRHitTestSource | null = null
   private lastHit: XRHitTestResult | null = null
@@ -90,39 +73,30 @@ export class ArSessionEngine {
   }
 
   // Builds the whole scene once, exactly as authored in the editor.
-  async load(models: ModelObject[], urls: ReadonlyMap<string, string>): Promise<ArLoadResult> {
+  async load(visuals: VisualObject[], urls: ReadonlyMap<string, string>): Promise<ArLoadResult> {
     let loaded = 0
     let failed = 0
-    const templates = new Map<string, Promise<THREE.Object3D>>()
 
     await Promise.all(
-      models
-        .filter((model) => model.visible)
-        .map(async (model) => {
-          const url = urls.get(model.assetId)
+      visuals
+        .filter((item) => item.visible)
+        .map(async (item) => {
+          const url = urls.get(item.assetId)
           if (!url) {
             failed += 1
             return
           }
           try {
-            let template = templates.get(model.assetId)
-            if (!template) {
-              template = this.modelLoader.loader.loadAsync(url).then((gltf) => gltf.scene)
-              templates.set(model.assetId, template)
-            }
-            const copy = SkeletonUtils.clone(await template)
+            const copy = await this.visualLoader.loadVisualObject(item, url)
             if (this.disposed) return
 
             const group = new THREE.Group()
-            group.position.set(...model.position)
-            const rotation = toRadians(model.rotation)
-            group.rotation.set(rotation[0], rotation[1], rotation[2])
-            group.scale.set(...model.scale)
+            applyVisualTransform(group, item)
             group.add(copy)
             this.models.add(group)
             loaded += 1
           } catch (error) {
-            console.error('A model could not be loaded for AR', error)
+            console.error('A scene object could not be loaded for AR', error)
             failed += 1
           }
         }),
@@ -254,14 +228,16 @@ export class ArSessionEngine {
     this.setPhase('searching')
   }
 
-  setUserScale(value: number) {
+  setUserScale(value: number): number {
     this.userScale = clampUserScale(value)
     this.applyContentTransform()
+    return this.userScale
   }
 
-  setYaw(degrees: number) {
-    this.yawDegrees = degrees
+  setYaw(degrees: number): number {
+    this.yawDegrees = ((degrees % 360) + 360) % 360
     this.applyContentTransform()
+    return this.yawDegrees
   }
 
   end() {
@@ -273,10 +249,10 @@ export class ArSessionEngine {
     this.end()
     this.releaseAnchor()
     this.renderer.setAnimationLoop(null)
-    disposeObject(this.models)
+    disposeObject3D(this.models)
     this.reticleGeometry.dispose()
     this.reticleMaterial.dispose()
-    this.modelLoader.dispose()
+    this.visualLoader.dispose()
     this.renderer.dispose()
   }
 }

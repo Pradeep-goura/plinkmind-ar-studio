@@ -48,6 +48,14 @@ export async function detectFileType(file: Blob): Promise<DetectedFile | null> {
   if (bytes[0] === 0xff && ((bytes[1] ?? 0) & 0xe0) === 0xe0) {
     return { kind: 'audio', mimeType: 'audio/mpeg', extension: 'mp3' }
   }
+  // MP4: ISO BMFF ("ftyp" at offset 4)
+  if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+    return { kind: 'video', mimeType: 'video/mp4', extension: 'mp4' }
+  }
+  // WebM: EBML header (1A 45 DF A3)
+  if (startsWith(0x1a, 0x45, 0xdf, 0xa3)) {
+    return { kind: 'video', mimeType: 'video/webm', extension: 'webm' }
+  }
   return null
 }
 
@@ -57,7 +65,7 @@ export function validateFile(file: { size: number }, detected: DetectedFile | nu
     return `This file is ${formatBytes(file.size)}. The maximum is ${formatBytes(MAX_FILE_BYTES)}.`
   }
   if (!detected) {
-    return 'Unsupported file. Use GLB (3D model), MP3 or OGG (audio), or PNG, JPEG or WebP (image).'
+    return 'Unsupported file. Use GLB (3D model), MP3 or OGG (audio), PNG, JPEG or WebP (image), or MP4 or WebM (video).'
   }
   return null
 }

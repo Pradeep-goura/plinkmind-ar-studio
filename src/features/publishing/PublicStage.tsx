@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { isWebGLAvailable } from '../../lib/utils/webgl'
-import type { ModelObject } from '../editor/sceneSchema'
+import type { VisualObject } from '../editor/sceneSchema'
 import { ViewportEngine } from '../editor/viewport/ViewportEngine'
 
 type PublicStageProps = {
-  models: ModelObject[]
+  models: VisualObject[]
   urls: ReadonlyMap<string, string>
   missing: ReadonlySet<string>
 }

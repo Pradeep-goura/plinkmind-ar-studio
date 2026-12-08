@@ -12,12 +12,19 @@ type HierarchyPanelProps = {
   onDelete: (id: string) => void
 }
 
+const typeLabels = {
+  model: '3D model',
+  image: 'Image',
+  video: 'Video',
+  audio: 'Audio',
+}
+
 export function HierarchyPanel({ scene, selectedId, assetsById, onSelect, onToggleVisible, onDelete }: HierarchyPanelProps) {
   return (
     <section aria-labelledby="hierarchy-heading" className="rounded-card bg-brand-paper p-4">
       <h2 id="hierarchy-heading" className="mb-3 text-lg font-semibold">Scene objects</h2>
       {scene.objects.length === 0 ? (
-        <p className="text-sm">The scene is empty. Add a model or audio from the asset library below.</p>
+        <p className="text-sm">The scene is empty. Add a model, image, video, or audio from the asset library below.</p>
       ) : (
         <ul className="space-y-2">
           {scene.objects.map((object) => {
@@ -38,7 +45,7 @@ export function HierarchyPanel({ scene, selectedId, assetsById, onSelect, onTogg
                     {object.name}
                   </span>
                   <span className="mt-1 flex flex-wrap gap-1">
-                    <StatusBadge tone="info" label={object.type === 'model' ? '3D model' : 'Audio'} />
+                    <StatusBadge tone="info" label={typeLabels[object.type]} />
                     {missing && <StatusBadge tone="planned" label="Asset missing" />}
                   </span>
                 </button>

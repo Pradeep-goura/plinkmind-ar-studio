@@ -1,11 +1,8 @@
-type TextFieldProps = {
+import type { InputHTMLAttributes } from 'react'
+
+type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> & {
   id: string
   label: string
-  name: string
-  type?: string
-  autoComplete?: string
-  required?: boolean
-  minLength?: number
 }
 
 export function TextField({ id, label, ...inputProps }: TextFieldProps) {
@@ -17,7 +14,7 @@ export function TextField({ id, label, ...inputProps }: TextFieldProps) {
       <input
         id={id}
         {...inputProps}
-        className="w-full rounded-md border border-neutral-500 bg-brand-paper px-3 py-2 text-brand-ink"
+        className="w-full rounded-md border border-neutral-500 bg-brand-paper px-3 py-2 text-brand-ink disabled:opacity-60"
       />
     </div>
   )

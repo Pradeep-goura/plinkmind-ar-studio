@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import type { Project } from '../../types/project'
+import { drawQrCardCanvas } from '../ar/qrCard'
 import { buildExperienceUrl } from './experienceUrl'
 import type { PublishInfo } from './publishApi'
 import { QrCode } from './QrCode'
@@ -16,14 +17,6 @@ type PublishPanelProps = {
 export function PublishPanel({ project, info, busy, onPublish, onUnpublish }: PublishPanelProps) {
   const [showQr, setShowQr] = useState(false)
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
-
-  if (project.trackingMode === 'image') {
-    return (
-      <p className="mt-4 border-t border-neutral-300 pt-4 text-sm text-neutral-700">
-        Image-target projects cannot be published yet (planned).
-      </p>
-    )
-  }
 
   if (!info || info.status !== 'live') {
     return (
@@ -52,6 +45,15 @@ export function PublishPanel({ project, info, busy, onPublish, onUnpublish }: Pu
     }
   }
 
+  function downloadQrCard() {
+    if (!info) return
+    const canvas = drawQrCardCanvas(url, info.slug, project.name)
+    const link = document.createElement('a')
+    link.href = canvas.toDataURL('image/png')
+    link.download = `plinkmind-ar-card-${info.slug}.png`
+    link.click()
+  }
+
   return (
     <div className="mt-4 space-y-3 border-t border-neutral-300 pt-4">
       <p className="text-sm font-medium">Live · version {info.liveVersion}</p>
@@ -72,6 +74,11 @@ export function PublishPanel({ project, info, busy, onPublish, onUnpublish }: Pu
           <Button variant="outline" onClick={() => setShowQr(!showQr)}>
             {showQr ? 'Hide QR code' : 'Show QR code'}
           </Button>
+          {project.trackingMode === 'qr' && (
+            <Button variant="outline" onClick={downloadQrCard}>
+              Download AR QR Card
+            </Button>
+          )}
           <span role="status" className="text-sm">
             {copyState === 'copied' && 'Link copied.'}
             {copyState === 'failed' && 'Could not copy. Select the link and copy it manually.'}
@@ -84,7 +91,7 @@ export function PublishPanel({ project, info, busy, onPublish, onUnpublish }: Pu
           This link uses localhost, so it only works on this computer. Phones need the deployed address.
         </p>
       )}
-            <a href={url} target="_blank" rel="noreferrer" className="block text-sm font-medium text-brand-link underline">
+      <a href={url} target="_blank" rel="noreferrer" className="block text-sm font-medium text-brand-link underline">
         Open public page
       </a>
 

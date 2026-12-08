@@ -89,6 +89,25 @@ export function useSceneEditor(projectId: string) {
   const redo = useCallback(() => dispatch({ type: 'redo' }), [])
   const retry = useCallback(() => setSave({ status: 'idle' }), [])
 
+  const saveNow = useCallback(async (): Promise<boolean> => {
+    if (!dirty) return true
+    setSave({ status: 'saving' })
+    try {
+      const newVersion = await saveScene(projectId, present, version)
+      setVersion(newVersion)
+      setSavedScene(present)
+      setSave({ status: 'idle' })
+      return true
+    } catch (error: unknown) {
+      if (error instanceof SceneConflictError) {
+        setSave({ status: 'conflict', message: error.message })
+      } else {
+        setSave({ status: 'error', message: errorMessage(error) })
+      }
+      return false
+    }
+  }, [dirty, projectId, present, version])
+
   let saveLabel: SaveLabel = 'saved'
   if (save.status === 'saving') saveLabel = 'saving'
   else if (save.status === 'conflict') saveLabel = 'conflict'
@@ -102,6 +121,7 @@ export function useSceneEditor(projectId: string) {
     undo,
     redo,
     retry,
+    saveNow,
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     saveLabel,

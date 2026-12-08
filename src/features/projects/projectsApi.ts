@@ -9,7 +9,7 @@ const projectRowSchema = z.object({
   id: z.string(),
   name: z.string(),
   status: z.enum(['draft', 'published']),
-  tracking_mode: z.enum(['surface', 'image']),
+  tracking_mode: z.enum(['surface', 'qr', 'image', 'ar360', 'face']),
   updated_at: z.string(),
 })
 
@@ -97,4 +97,35 @@ export async function getProject(projectId: string): Promise<Project> {
   if (error) throw new Error(error.message)
   if (!data) throw new Error('Project not found, or you do not have access to it.')
   return toProject(data)
+}
+
+export type ProjectAnalytics = {
+  projectId: string
+  views: number
+  arStarts: number
+  targetFounds: number
+}
+
+const analyticsSchema = z.array(
+  z.object({
+    projectId: z.string(),
+    views: z.number(),
+    arStarts: z.number(),
+    targetFounds: z.number(),
+  }),
+)
+
+export async function acceptPendingInvites(): Promise<void> {
+  await supabase.rpc('accept_my_workspace_invites').then(
+    () => undefined,
+    () => undefined,
+  )
+}
+
+export async function listWorkspaceAnalytics(workspaceId: string): Promise<Map<string, ProjectAnalytics>> {
+  const { data, error } = await supabase.rpc('get_workspace_analytics', { p_workspace_id: workspaceId })
+  if (error || !data) return new Map()
+  const parsed = analyticsSchema.safeParse(data)
+  if (!parsed.success) return new Map()
+  return new Map(parsed.data.map((row) => [row.projectId, row]))
 }

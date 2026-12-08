@@ -11,7 +11,7 @@ type AssetRowProps = {
   onDelete: () => void
 }
 
-const kindLabels = { model: '3D model', audio: 'Audio', image: 'Image' }
+const kindLabels = { model: '3D model', audio: 'Audio', image: 'Image', video: 'Video' }
 
 export function AssetRow({ asset, busy, onPreview, onDelete }: AssetRowProps) {
   const [confirming, setConfirming] = useState(false)

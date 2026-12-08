@@ -72,7 +72,7 @@ function ArLabContent({ slug, title, urls, view }: ContentProps) {
     let ignore = false
 
     engine
-      .load(view.models, urls)
+      .load(view.visuals, urls)
       .then((result) => {
         if (!ignore) setLoad({ status: 'ready', result })
       })
@@ -86,7 +86,57 @@ function ArLabContent({ slug, title, urls, view }: ContentProps) {
       engine.dispose()
       engineRef.current = null
     }
-  }, [view.models, urls])
+  }, [view.visuals, urls])
+
+  useEffect(() => {
+    const overlay = overlayRef.current
+    if (!overlay || phase !== 'placed') return
+
+    let dragX: number | null = null
+    let startPinchDist: number | null = null
+    let startScale = size
+
+    const pinchDist = (touches: TouchList) =>
+      Math.hypot(touches[0]!.clientX - touches[1]!.clientX, touches[0]!.clientY - touches[1]!.clientY)
+
+    function onTouchStart(event: TouchEvent) {
+      if ((event.target as HTMLElement | null)?.closest('[data-ar-controls="true"]')) return
+      if (event.touches.length === 1) {
+        dragX = event.touches[0]!.clientX
+        startPinchDist = null
+      } else if (event.touches.length === 2) {
+        dragX = null
+        startPinchDist = pinchDist(event.touches)
+        startScale = size
+      }
+    }
+
+    function onTouchMove(event: TouchEvent) {
+      if ((event.target as HTMLElement | null)?.closest('[data-ar-controls="true"]')) return
+      if (event.touches.length === 1 && dragX !== null && engineRef.current) {
+        const dx = event.touches[0]!.clientX - dragX
+        dragX = event.touches[0]!.clientX
+        setYaw((prev) => engineRef.current?.setYaw(prev + dx * 0.5) ?? prev)
+      } else if (event.touches.length === 2 && startPinchDist && startPinchDist > 0 && engineRef.current) {
+        const ratio = pinchDist(event.touches) / startPinchDist
+        setSize(engineRef.current.setUserScale(startScale * ratio))
+      }
+    }
+
+    function onTouchEnd() {
+      dragX = null
+      startPinchDist = null
+    }
+
+    overlay.addEventListener('touchstart', onTouchStart, { passive: true })
+    overlay.addEventListener('touchmove', onTouchMove, { passive: true })
+    overlay.addEventListener('touchend', onTouchEnd)
+    return () => {
+      overlay.removeEventListener('touchstart', onTouchStart)
+      overlay.removeEventListener('touchmove', onTouchMove)
+      overlay.removeEventListener('touchend', onTouchEnd)
+    }
+  }, [phase, size])
 
   async function handleStart() {
     const engine = engineRef.current
@@ -170,10 +220,14 @@ function ArLabContent({ slug, title, urls, view }: ContentProps) {
       <DeviceCheck />
 
       {/* The AR overlay. Outside an AR session it is empty and does not block anything. */}
-      <div ref={overlayRef} className="pointer-events-none fixed inset-0 z-50">
+      <div
+        ref={overlayRef}
+        className={`fixed inset-0 z-50 ${phase === 'placed' ? 'pointer-events-auto' : 'pointer-events-none'}`}
+      >
         {phase !== 'idle' && (
           <div
             ref={blockXrSelect}
+            data-ar-controls="true"
             className="pointer-events-auto absolute inset-x-3 bottom-3 space-y-3 rounded-card bg-brand-paper/95 p-4 text-brand-ink"
           >
             <p role="status" className="text-sm font-medium">{phaseText[phase]}</p>

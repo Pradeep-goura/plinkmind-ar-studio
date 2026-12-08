@@ -1,10 +1,8 @@
-// All items below are PLANNED. Nothing here is implemented yet.
-
 export const howItWorks = [
-  { title: 'Upload a 3D model', text: 'Add a GLB or glTF file to your project.' },
-  { title: 'Edit the scene', text: 'Move, rotate and scale your model, and add audio.' },
-  { title: 'Publish', text: 'Publish a version and get a share link and a QR code.' },
-  { title: 'Scan and view', text: 'Open the link on a supported phone and place the model in your space.' },
+  { title: 'Upload models & media', text: 'Add GLB 3D models, images, videos, and audio to your workspace.' },
+  { title: 'Edit the scene', text: 'Move, rotate, and scale objects, pick a target photo, and configure audio.' },
+  { title: 'Publish', text: 'Publish a snapshot and get a share link, QR code, or trackable AR QR Card.' },
+  { title: 'Scan and view', text: 'Open the link on a phone browser with no app required.' },
 ]
 
 // Potential use cases only. These are not claims about existing customers.
@@ -19,13 +17,54 @@ export const useCases = [
   'Virtual tours and locations',
 ]
 
-export const features = [
-  { title: '3D model upload', text: 'Upload GLB or glTF models and preview them in the browser.', note: '' },
-  { title: 'Scene editor', text: 'Place objects, then move, rotate and scale them. Save, reopen, undo and redo.', note: '' },
-  { title: 'Audio', text: 'Add sound to a scene.', note: 'Browsers only play sound after the viewer taps the screen, so a "tap to start" step will be needed.' },
-  { title: 'Publish and share link', text: 'Publish a version of your scene and share it with a link.', note: 'Edits to a draft will not change an already published version.' },
-  { title: 'QR codes', text: 'Generate and download a QR code that opens the published experience.', note: '' },
-  { title: 'Surface placement AR', text: 'Place a model on the floor or a table through the phone camera.', note: 'Support depends on phone and browser. It will be tested on real devices before we call it supported.' },
-  { title: 'Image-target AR', text: 'Show content anchored to a registered image.', note: 'Needs real-device testing. Not all images track well.' },
-  { title: 'Analytics', text: 'Privacy-conscious usage numbers for published experiences.', note: 'Planned for later.' },
+export type FeatureStatus = 'built' | 'testing' | 'planned'
+
+export const features: Array<{
+  title: string
+  status: FeatureStatus
+  text: string
+  note: string
+}> = [
+  {
+    title: '3D model, image & video upload',
+    status: 'built',
+    text: 'Upload GLB models (with >2048 px texture warning and browser resizer), PNG/JPEG/WebP images, MP4/WebM videos, and MP3/OGG audio.',
+    note: '',
+  },
+  {
+    title: 'Scene editor & publish',
+    status: 'built',
+    text: 'Place and transform models, images, and videos with undo/redo, autosave, and direct publishing.',
+    note: '',
+  },
+  {
+    title: 'QR code & Photo recognition AR',
+    status: 'testing',
+    text: 'Track printed AR QR Cards or custom target photos in the phone browser with MindAR.',
+    note: 'Requires real-device verification across lighting and phone cameras.',
+  },
+  {
+    title: 'SLAM surface placement AR',
+    status: 'testing',
+    text: 'Place full scenes (models, images, videos) via WebXR on Android Chrome or Quick Look on iPhone.',
+    note: 'Tested on realme 6 Pro; full-scene WebXR needs broader phone checks.',
+  },
+  {
+    title: 'AR 360° & Face Tracking',
+    status: 'testing',
+    text: 'Explore 360° camera/virtual scenes with motion sensors or anchor scenes to faces using MediaPipe.',
+    note: 'Requires real-device verification on Android and iPhone.',
+  },
+  {
+    title: 'Team, Settings & Analytics',
+    status: 'built',
+    text: 'Workspace member roles, email invites, workspace settings, and privacy-conscious view/AR counters.',
+    note: 'Requires Phase 7 SQL migration in Supabase.',
+  },
+  {
+    title: 'Geo Tracking',
+    status: 'planned',
+    text: 'Overlay virtual scenes by GPS coordinates and compass heading.',
+    note: 'Disabled while GPS/compass alignment on phones is resolved.',
+  },
 ]
