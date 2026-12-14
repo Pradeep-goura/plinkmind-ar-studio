@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { isAssetObject } from '../editor/sceneSchema'
 import type { VisualObject } from '../editor/sceneSchema'
 import { applyVisualTransform, createSharedVisualLoader } from '../editor/viewport/visualLoader'
 
@@ -20,8 +21,8 @@ export async function buildVisualSceneGroup(
     visuals
       .filter((item) => item.visible)
       .map(async (item) => {
-        const url = urls.get(item.assetId)
-        if (!url) {
+        const url = isAssetObject(item) ? urls.get(item.assetId) : undefined
+        if (isAssetObject(item) && !url) {
           failed += 1
           return
         }

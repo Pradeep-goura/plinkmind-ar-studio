@@ -1,4 +1,4 @@
-import { isVisualObject } from '../editor/sceneSchema'
+import { isAssetObject, isVisualObject } from '../editor/sceneSchema'
 import type { ModelObject, Scene, VisualObject } from '../editor/sceneSchema'
 
 export type AudioItem = { id: string; name: string; url: string; volume: number; loop: boolean }
@@ -29,10 +29,13 @@ export function buildViewData(
     if (isVisualObject(object)) {
       visuals.push(object)
       if (object.type === 'model') models.push(object)
-      const url = urls.get(object.assetId)
-      if (!url) missing.add(object.assetId)
-      else if (object.type === 'model' && object.visible && arModel === null) {
-        arModel = { url, name: object.name }
+
+      if (isAssetObject(object)) {
+        const url = urls.get(object.assetId)
+        if (!url) missing.add(object.assetId)
+        else if (object.type === 'model' && object.visible && arModel === null) {
+          arModel = { url, name: object.name }
+        }
       }
     } else if (object.visible) {
       const url = urls.get(object.assetId)

@@ -23,27 +23,28 @@ export function DeviceCheck() {
   }, [])
 
   return (
-    <details className="rounded-card bg-brand-paper p-4">
-      <summary className="cursor-pointer font-semibold">Device check</summary>
-      <ul className="mt-3 space-y-1 text-sm">
-        <li>Secure connection (HTTPS): <strong>{yesNo(secure)}</strong></li>
-        <li>3D graphics (WebGL): <strong>{yesNo(webgl)}</strong></li>
+    <details className="border-flash rounded-2xl p-4 text-sm">
+      <summary className="cursor-pointer font-medium text-white">Device capability check</summary>
+      <ul className="mt-3 space-y-1.5 text-[#b2b0b7]">
+        <li>Secure connection (HTTPS): <strong className="text-white">{yesNo(secure)}</strong></li>
+        <li>3D graphics (WebGL): <strong className="text-white">{yesNo(webgl)}</strong></li>
         <li>
           WebXR AR in this browser:{' '}
-          <strong>{webxr === 'checking' ? 'Checking...' : webxr === 'yes' ? 'Yes' : 'No'}</strong>
+          <strong className="text-white">
+            {webxr === 'checking' ? 'Checking...' : webxr === 'yes' ? 'Yes' : 'No'}
+          </strong>
         </li>
       </ul>
-      <p className="mt-3 text-sm">
+      <p className="mt-3 text-[#b2b0b7]">
         {platform === 'ios' &&
-          "iPhones and iPads open AR in Apple's AR Quick Look, usually from Safari. The WebXR line above does not apply to them."}
+          "iPhones and iPads open surface AR in Apple's AR Quick Look, usually from Safari."}
         {platform === 'android' &&
-          'On Android, AR works through Chrome with Google Play Services for AR (Scene Viewer or WebXR).'}
+          'On Android, surface AR runs through Chrome with Google Play Services for AR (Scene Viewer or WebXR).'}
         {platform === 'other' &&
-          'AR needs a phone or tablet. On a computer you can still look at the model in 3D.'}
+          'AR camera tracking runs best on a phone or tablet. On desktop you can explore in full 3D.'}
       </p>
-      <p className="mt-2 text-xs text-neutral-700">
-        AR support differs between devices and browsers. Plinkmind AR Studio has not finished
-        testing on real devices yet, so some phones may not work.
+      <p className="mt-2 text-xs text-[#8f8c97]">
+        AR behavior varies across devices and browsers; check real hardware before client rollout.
       </p>
     </details>
   )

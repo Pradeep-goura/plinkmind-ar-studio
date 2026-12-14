@@ -32,7 +32,7 @@ model in their room with AR.
 
 | Area | Feature | Status | Notes |
 |---|---|---|---|
-| Site | Landing page (hexagon background, scrolling "We Are XR Optimizers", hero 3D model, QR for phone) | ✅ | Hero model comes from a published demo experience (`DEMO_EXPERIENCE_SLUG`) |
+| Site | Landing page & UI/UX matching `plinkmind.tech` dark spatial luxury theme + marquee + accordions + Guide | 🟡 | Visual overhaul built & locally browser-checked; confirm after deploy |
 | Site | Gaps between home sections after the scroll-reveal change | 🟡 | Fix given (each block gets its own `Reveal`); confirm after deploy |
 | Site | Features page, Privacy and Terms (drafts) | 🟡 | Legal pages are drafts and need legal review |
 | Auth | Sign in, sign out, session kept after refresh, protected routes | ✅ | |
@@ -40,25 +40,25 @@ model in their room with AR.
 | Auth | Forgot and reset password | 🟡 | Email delivery is not reliable (see 8) |
 | Auth | Clear reason when sign-in fails | 🟡 | Code written; owner saw "Something went wrong" (see 8) |
 | Projects | Create, rename, duplicate, delete (with confirmation), search, filter | ✅ | Duplicate copies the scene |
-| Projects | 6-mode project picker (`QR`, `Photo`, `SLAM`, `AR 360°`, `Face`, `Geo Tracking` disabled) | 🟡 | Code built (`create_project` accepts the 5 active modes after running `20261208000000_phase7_modes_and_media.sql`) |
+| Projects | 6-mode project picker (`QR`, `Photo`, `SLAM`, `AR 360°`, `Face`, `Geo Tracking` disabled) + starter templates | 🟡 | Code built (`create_project` accepts the 5 active modes after running `20261208000000_phase7_modes_and_media.sql`) |
 | Projects | "Getting started" checklist from real data | 🟡 | Fixed after a lint/build error; confirm |
-| Team & Settings | Sidebar `Team` (invites, roles, member management) and `Settings` (profile, workspace name, storage) | 🟡 | Built; `Planned` badges removed; requires `20261208000000_phase7_modes_and_media.sql` in Supabase |
+| Team, Settings & Guide | Sidebar `Team`, `Settings`, collapsible rail, and `Studio guide` (`/dashboard/guide`) | 🟡 | Built; `Team`/`Settings` require `20261208000000_phase7_modes_and_media.sql` in Supabase |
 | Assets | Upload GLB, MP3, OGG, PNG, JPEG, WebP up to 50 MB with progress | ✅ | Magic-byte check, resumable upload |
 | Assets | Upload MP4/WebM video + warn & one-click resize for GLB textures over 2048 px | 🟡 | Code built; video upload in Supabase Storage/SQL requires `20261208000000_phase7_modes_and_media.sql` |
 | Assets | Preview, delete, storage used | ✅ | An asset used by a live experience cannot be deleted |
-| Editor | Scene with model, image, video, and audio objects, hierarchy, properties, direct Publish & target image picker | 🟡 | Visual image/video objects & direct publish built; test on real phones after SQL migration |
+| Editor | Scene with model, image, video, audio, 3D primitives, floating text, animations, tap triggers, variants & lighting | 🟡 | Authoring + direct publish built; requires updated `20261208000000_phase7_modes_and_media.sql` and real-phone testing |
 | Editor | 3D viewport with move/rotate/scale handles (W/E/R), snap, frame | ✅ | |
 | Editor | Undo/redo, autosave, conflict warning, keyboard shortcuts | ✅ | |
 | Publishing | Immutable published versions, stable link, unpublish, republish | ✅ | Editing a draft never changes a live version |
-| Publishing | QR code (show, download PNG + AR target card), copy link | 🟡 | Base QR confirmed; printable AR QR card added locally |
+| Publishing | QR code (PNG + AR target card), copy link, 2-click `?embed=1` iframe & JSON export | 🟡 | Base QR confirmed; AR QR Card, iframe embed, and JSON snapshot export built |
 | Publishing | Privacy-conscious analytics counters (opens, AR starts, tracking found) | 🟡 | RPC & dashboard wiring built; requires `20261208000000_phase7_modes_and_media.sql` |
-| Public page | `/experience/:slug`: 3D view, sound, device check | ✅ | Works without login |
+| Public page | `/experience/:slug`: 3D view, configurator variants, tap triggers, sound, `?embed=1` | 🟡 | Base 3D/sound confirmed; variants, triggers, and embed mode built |
 | Public page | AR players for SLAM (WebXR + model-viewer), QR, Photo (`mind-ar`), AR 360° (`OrientationLook`), Face (`mind-ar` + MediaPipe) | 🟡 | SLAM Quick Look/model-viewer worked on Android; QR, Photo, 360°, Face, and WebXR pinch/drag built and need real-phone testing |
 | Public page | Tap-to-load for large models, in-app browser warning | 🟡 | Added after an iPhone crash (see 8) |
 | Diagnostics | `/diag`: device and network report | ✅ | Seen on a computer; not yet run on the failing phones |
-| AR lab | `/lab/ar/:slug`: whole-scene WebXR player with size/rotate sliders + pinch/drag | 🧪 | Pinch/drag + media support added; not confirmed on a real phone yet |
+| AR lab | `/lab/ar/:slug`: whole-scene WebXR player with size/rotate sliders + pinch/drag | 🧪 | Pinch/drag + media/primitives/animation support added; not confirmed on a real phone yet |
 | Deploy | Cloudflare Workers static assets, auto-build from GitHub `main` | ✅ | CSP headers added in `public/_headers` |
-| Tests | 124 unit tests (`vitest run`, 18 files) | ✅ | Automated tests use no real phone |
+| Tests | 126 unit tests (`vitest run`, 18 files) | ✅ | Automated tests use no real phone |
 | Security | Row Level Security on every table, SQL isolation tests | ✅ | Tests passed for projects, assets, scenes and publishing |
 
 Not available on iPhone: WebXR AR. Sources disagree, and the newest ones say iPhone Safari does

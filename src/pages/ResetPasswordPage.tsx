@@ -4,8 +4,8 @@ import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
 import { TextField } from '../components/ui/TextField'
-import { useAuth } from '../features/auth/useAuth'
 import { friendlyAuthError } from '../features/auth/authErrors'
+import { useAuth } from '../features/auth/useAuth'
 import { supabase } from '../lib/supabase/client'
 import { firstError, newPasswordSchema } from '../lib/validation/forms'
 
@@ -47,32 +47,53 @@ export function ResetPasswordPage() {
     }
   }
 
-  if (loading) return <p role="status">Loading...</p>
+  if (loading) return <p role="status" className="p-8 text-sm text-[#b2b0b7]">Loading...</p>
 
   return (
-    <div className="mx-auto max-w-md rounded-card bg-brand-paper p-8">
-      <h1 className="text-2xl font-semibold">Choose a new password</h1>
+    <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+      <p className="text-eyebrow">Account security</p>
+      <h1 className="mt-2 text-2xl font-medium text-white">Choose a new password</h1>
 
       {!user ? (
-        <div className="mt-4">
+        <div className="mt-4 space-y-4">
           <Notice tone="warning" title="Reset link needed">
             Open this page from the link in your password reset email. The link may have expired.
           </Notice>
-          <p className="mt-4 text-sm">
-            <Link to="/forgot-password" className="font-medium text-brand-link underline">Send a new link</Link>
+          <p className="text-sm">
+            <Link to="/forgot-password" className="font-medium text-[#dd8bf6] hover:underline">
+              Send a new link
+            </Link>
           </p>
         </div>
       ) : done ? (
-        <div className="mt-4">
+        <div className="mt-4 space-y-4">
           <Notice tone="success">Your password was updated.</Notice>
-          <p className="mt-4 text-sm">
-            <Link to="/dashboard" className="font-medium text-brand-link underline">Go to dashboard</Link>
+          <p className="text-sm">
+            <Link to="/dashboard" className="font-medium text-[#dd8bf6] hover:underline">
+              Go to dashboard
+            </Link>
           </p>
         </div>
       ) : (
         <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
-          <TextField id="password" name="password" type="password" label="New password (at least 8 characters)" autoComplete="new-password" required minLength={8} />
-          <TextField id="confirm" name="confirm" type="password" label="Confirm new password" autoComplete="new-password" required minLength={8} />
+          <TextField
+            id="password"
+            name="password"
+            type="password"
+            label="New password (at least 8 characters)"
+            autoComplete="new-password"
+            required
+            minLength={8}
+          />
+          <TextField
+            id="confirm"
+            name="confirm"
+            type="password"
+            label="Confirm new password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+          />
           <Button type="submit" className="w-full" disabled={busy}>
             {busy ? 'Saving...' : 'Update password'}
           </Button>

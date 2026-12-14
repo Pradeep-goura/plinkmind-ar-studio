@@ -98,13 +98,13 @@ export function AudioControls({ items }: { items: AudioItem[] }) {
   if (items.length === 0) return null
 
   return (
-    <section aria-labelledby="sound-heading" className="rounded-card bg-brand-paper p-4">
-      <h2 id="sound-heading" className="text-lg font-semibold">Sound</h2>
-      <p className="mt-1 text-sm">{items.map((item) => item.name).join(', ')}</p>
-      <Button className="mt-3" aria-pressed={playing} onClick={() => void toggle()}>
+    <section aria-labelledby="sound-heading" className="border-flash rounded-2xl p-4">
+      <h2 id="sound-heading" className="text-base font-medium text-white">Spatial audio track</h2>
+      <p className="mt-1 text-xs text-[#b2b0b7]">{items.map((item) => item.name).join(', ')}</p>
+      <Button className="mt-3 px-4 py-1.5 text-xs" aria-pressed={playing} onClick={() => void toggle()}>
         {playing ? 'Pause sound' : 'Play sound'}
       </Button>
-      <p role="status" className="mt-2 text-sm">{message}</p>
+      <p role="status" className="mt-2 text-xs text-[#b2b0b7]">{message}</p>
     </section>
   )
 }

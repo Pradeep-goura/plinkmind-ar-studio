@@ -37,7 +37,6 @@ export function ForgotPasswordPage() {
       if (resetError && (resetError.status === 429 || (resetError.status ?? 0) >= 500 || resetError.name === 'AuthRetryableFetchError')) {
         setError(friendlyAuthError(resetError))
       } else {
-        // Same message whether or not the account exists, so emails cannot be probed.
         setSent(true)
       }
     } catch (caught) {
@@ -48,8 +47,9 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-card bg-brand-paper p-8">
-      <h1 className="text-2xl font-semibold">Reset your password</h1>
+    <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+      <p className="text-eyebrow">Account recovery</p>
+      <h1 className="mt-2 text-2xl font-medium text-white">Reset your password</h1>
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         <TextField id="email" name="email" type="email" label="Email" autoComplete="email" required />
         <Button type="submit" className="w-full" disabled={busy}>
@@ -70,8 +70,10 @@ export function ForgotPasswordPage() {
         </div>
       )}
 
-      <p className="mt-6 text-sm">
-        <Link to="/sign-in" className="font-medium text-brand-link underline">Back to sign in</Link>
+      <p className="mt-6 border-t border-white/10 pt-4 text-sm">
+        <Link to="/sign-in" className="font-medium text-[#dd8bf6] hover:underline">
+          Back to sign in
+        </Link>
       </p>
     </div>
   )

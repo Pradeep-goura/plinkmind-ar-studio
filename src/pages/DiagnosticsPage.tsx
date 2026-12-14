@@ -162,18 +162,18 @@ export function DiagnosticsPage() {
 
   return (
     <div className="min-h-screen">
-      <header className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4">
-        <PlinkmindMark />
-        <span className="text-xl font-light tracking-tight">Plinkmind</span>
+      <header className="mx-auto flex max-w-3xl items-center gap-3 px-5 py-5">
+        <PlinkmindMark size={30} />
+        <span className="font-display text-lg font-light tracking-tight text-white">Plinkmind</span>
       </header>
-      <main className="mx-auto max-w-3xl space-y-4 px-4 pb-12">
-        <h1 className="text-2xl font-semibold">Device check report</h1>
-        <p className="text-sm">
+      <main className="mx-auto max-w-3xl space-y-4 px-5 pb-12">
+        <h1 className="text-2xl font-medium text-white">Device check report</h1>
+        <p className="text-sm text-[#b2b0b7]">
           This page tests your phone and network. It shows the result here and does not send it
           anywhere. Take a screenshot or copy the text and send it to the Plinkmind team.
         </p>
-        {!network && <p role="status" className="text-sm font-medium">Running network checks...</p>}
-        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-card bg-brand-paper p-4 text-xs">
+        {!network && <p role="status" className="text-sm font-medium text-[#dd8bf6]">Running network checks...</p>}
+        <pre className="border-flash overflow-x-auto whitespace-pre-wrap break-words rounded-2xl p-5 font-mono text-xs text-[#f5f4f7]">
           {report}
         </pre>
         <div className="flex flex-wrap items-center gap-3">

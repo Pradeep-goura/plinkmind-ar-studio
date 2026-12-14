@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
-import type { VisualObject } from '../sceneSchema'
+import { isAssetObject } from '../sceneSchema'
+import type { SceneSettings, VisualObject } from '../sceneSchema'
+import { stepGroupAnimation } from './sceneMotion'
 import { toSceneTransform } from './transformMath'
 import type { ModelTransform, Vec3 } from './transformMath'
 import { applyVisualTransform, createSharedVisualLoader, disposeObject3D } from './visualLoader'
@@ -13,30 +15,40 @@ type EngineCallbacks = {
   onSelect: (id: string | null) => void
   onTransformEnd: (id: string, transform: ModelTransform) => void
   onAssetFailed: (assetId: string) => void
+  onObjectTap?: (objectId: string, group: THREE.Group) => void
   onSettled?: () => void
 }
 
 type EngineOptions = {
   maxPixelRatio?: number
-  transparent?: boolean // no background colour: the page behind shows through
+  transparent?: boolean
   showGrid?: boolean
-  environment?: boolean // soft all-round lighting, for a more realistic look
-  autoRotate?: boolean // slowly turns until the visitor touches it
-  scrollFriendly?: boolean // vertical swipes scroll the page instead of turning the model
+  environment?: boolean
+  autoRotate?: boolean
+  scrollFriendly?: boolean
+  animate?: boolean
 }
 
 type Entry = {
   id: string
-  assetId: string
-  kind: VisualObject['type']
+  assetId?: string
+  specKey: string
   group: THREE.Group
   placeholder: THREE.Mesh
   content: THREE.Object3D | null
   state: 'pending' | 'loading' | 'ready' | 'error'
 }
 
-// All Three.js work lives here, outside React, so nothing re-renders on every frame.
-// It also draws only when something changed, which keeps phones cool.
+function visualSpecKey(object: VisualObject): string {
+  if (object.type === 'shape') {
+    return `shape:${object.geometry}:${object.color}:${object.metalness}:${object.roughness}:${object.opacity}`
+  }
+  if (object.type === 'text') {
+    return `text:${object.content}:${object.color}:${object.backgroundColor ?? ''}:${object.fontSize}:${object.opacity}`
+  }
+  return `${object.type}:${object.assetId}`
+}
+
 export class ViewportEngine {
   private readonly container: HTMLElement
   private readonly callbacks: EngineCallbacks
@@ -50,41 +62,47 @@ export class ViewportEngine {
   private readonly visualLoader = createSharedVisualLoader()
   private readonly observer: ResizeObserver
   private readonly placeholderGeometry = new THREE.BoxGeometry(1, 1, 1)
-  private readonly pendingMaterial = new THREE.MeshBasicMaterial({ color: 0x4f7cff, transparent: true, opacity: 0.3 })
+  private readonly pendingMaterial = new THREE.MeshBasicMaterial({ color: 0x915cff, transparent: true, opacity: 0.3 })
   private readonly errorMaterial = new THREE.MeshBasicMaterial({ color: 0xd32f2f, transparent: true, opacity: 0.4 })
+  private readonly hemiLight: THREE.HemisphereLight
+  private readonly keyLight: THREE.DirectionalLight
   private environmentTarget: THREE.WebGLRenderTarget | null = null
   private resumeTimer: number | undefined
   private pointerStart: { x: number; y: number } | null = null
   private needsRender = true
   private hasVideo = false
+  private animateObjects: boolean
+  private lastTick = performance.now()
   private disposed = false
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks, options: EngineOptions = {}) {
     this.container = container
     this.callbacks = callbacks
+    this.animateObjects = options.animate ?? false
 
     const transparent = options.transparent ?? false
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.maxPixelRatio ?? 2))
     if (transparent) this.renderer.setClearColor(0x000000, 0)
-    else this.renderer.setClearColor(0xe5e5e5)
+    else this.renderer.setClearColor(0x07060b)
+
     const canvas = this.renderer.domElement
-    // The canvas always fills the container. Its own pixel size can never push the page wider.
     canvas.style.display = 'block'
     canvas.style.width = '100%'
     canvas.style.height = '100%'
     container.appendChild(canvas)
 
     const lit = options.environment === true
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, lit ? 0.35 : 1.2))
-    const sun = new THREE.DirectionalLight(0xffffff, lit ? 0.8 : 2)
-    sun.position.set(3, 5, 4)
-    this.scene.add(sun)
-    if (options.showGrid ?? true) this.scene.add(new THREE.GridHelper(20, 40, 0x888888, 0xcccccc))
+    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0x3b354d, lit ? 0.45 : 1.05)
+    this.scene.add(this.hemiLight)
+    this.keyLight = new THREE.DirectionalLight(0xffffff, lit ? 0.9 : 1.8)
+    this.keyLight.position.set(3, 5, 4)
+    this.scene.add(this.keyLight)
+    if (options.showGrid ?? true) this.scene.add(new THREE.GridHelper(20, 40, 0x5c478a, 0x1c1828))
     if (lit) this.addEnvironment()
 
     this.orbit = new OrbitControls(this.camera, canvas)
-        if (options.scrollFriendly) canvas.style.touchAction = 'pan-y'
+    if (options.scrollFriendly) canvas.style.touchAction = 'pan-y'
     this.orbit.enableDamping = true
     this.orbit.addEventListener('change', () => this.requestRender())
     if (options.autoRotate) this.enableAutoRotate()
@@ -107,8 +125,21 @@ export class ViewportEngine {
     this.resize()
 
     this.renderer.setAnimationLoop(() => {
+      const now = performance.now()
+      const delta = Math.min((now - this.lastTick) / 1000, 0.1)
+      this.lastTick = now
+      const elapsed = now / 1000
+
       const moved = this.orbit.update()
-      if (!this.needsRender && !moved && !this.hasVideo) return
+      let animated = false
+      if (this.animateObjects) {
+        for (const entry of this.entries.values()) {
+          if (entry.group.visible && stepGroupAnimation(entry.group, elapsed, delta)) {
+            animated = true
+          }
+        }
+      }
+      if (!this.needsRender && !moved && !this.hasVideo && !animated) return
       this.needsRender = false
       this.renderer.render(this.scene, this.camera)
     })
@@ -123,10 +154,9 @@ export class ViewportEngine {
     generator.dispose()
   }
 
-  // Turns slowly. A touch stops it, and it starts again after 3 quiet seconds.
   private enableAutoRotate() {
     this.orbit.autoRotate = true
-    this.orbit.autoRotateSpeed = 1.5
+    this.orbit.autoRotateSpeed = 1.4
     this.orbit.addEventListener('start', () => {
       this.orbit.autoRotate = false
       window.clearTimeout(this.resumeTimer)
@@ -137,6 +167,23 @@ export class ViewportEngine {
         this.orbit.autoRotate = true
       }, 3000)
     })
+  }
+
+  setAnimate(enabled: boolean) {
+    this.animateObjects = enabled
+    this.lastTick = performance.now()
+    this.requestRender()
+  }
+
+  setLighting(settings: SceneSettings | undefined, allowAutoRotate = false) {
+    if (!settings) return
+    this.hemiLight.intensity = settings.ambientIntensity
+    this.keyLight.intensity = settings.keyIntensity
+    this.keyLight.color.set(settings.keyColor)
+    if (allowAutoRotate) {
+      this.orbit.autoRotate = settings.autoRotate
+    }
+    this.requestRender()
   }
 
   requestRender() {
@@ -153,7 +200,6 @@ export class ViewportEngine {
   }
 
   private readonly handlePointerDown = (event: PointerEvent) => {
-    // A press on the gizmo is a drag, not a selection click.
     if (event.button !== 0 || this.transform.dragging || this.transform.axis !== null) {
       this.pointerStart = null
       return
@@ -165,7 +211,6 @@ export class ViewportEngine {
     const start = this.pointerStart
     this.pointerStart = null
     if (!start || event.button !== 0) return
-    // If the pointer moved, the user was orbiting the camera, not clicking.
     if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return
     this.pick(event)
   }
@@ -179,7 +224,12 @@ export class ViewportEngine {
     this.raycaster.setFromCamera(pointer, this.camera)
     const groups = [...this.entries.values()].filter((entry) => entry.group.visible).map((entry) => entry.group)
     const hit = this.raycaster.intersectObjects(groups, true)[0]
-    this.callbacks.onSelect(hit ? this.findObjectId(hit.object) : null)
+    const id = hit ? this.findObjectId(hit.object) : null
+    if (id) {
+      const entry = this.entries.get(id)
+      if (entry) this.callbacks.onObjectTap?.(id, entry.group)
+    }
+    this.callbacks.onSelect(id)
   }
 
   private findObjectId(object: THREE.Object3D): string | null {
@@ -210,7 +260,15 @@ export class ViewportEngine {
     placeholder.position.y = 0.5
     group.add(placeholder)
     this.scene.add(group)
-    return { id: object.id, assetId: object.assetId, kind: object.type, group, placeholder, content: null, state: 'pending' }
+    return {
+      id: object.id,
+      assetId: isAssetObject(object) ? object.assetId : undefined,
+      specKey: visualSpecKey(object),
+      group,
+      placeholder,
+      content: null,
+      state: 'pending',
+    }
   }
 
   private markError(entry: Entry) {
@@ -219,7 +277,6 @@ export class ViewportEngine {
     this.requestRender()
   }
 
-  // Tells the page when every visual object has either loaded or failed.
   private notifyIfSettled() {
     if (this.disposed) return
     for (const entry of this.entries.values()) {
@@ -228,13 +285,20 @@ export class ViewportEngine {
     this.callbacks.onSettled?.()
   }
 
-  private startLoad(entry: Entry, object: VisualObject, url: string) {
+  private startLoad(entry: Entry, object: VisualObject, url?: string) {
     entry.state = 'loading'
     this.visualLoader
       .loadVisualObject(object, url)
       .then((content) => {
-        if (this.disposed || this.entries.get(entry.id) !== entry) return
+        if (this.disposed || this.entries.get(entry.id) !== entry) {
+          disposeObject3D(content)
+          return
+        }
         entry.group.remove(entry.placeholder)
+        if (entry.content) {
+          entry.group.remove(entry.content)
+          disposeObject3D(entry.content)
+        }
         entry.content = content
         entry.group.add(content)
         entry.state = 'ready'
@@ -245,7 +309,7 @@ export class ViewportEngine {
         console.error('Asset load failed', error)
         if (this.disposed) return
         this.markError(entry)
-        this.callbacks.onAssetFailed(entry.assetId)
+        if (entry.assetId) this.callbacks.onAssetFailed(entry.assetId)
         this.notifyIfSettled()
       })
   }
@@ -256,10 +320,17 @@ export class ViewportEngine {
 
     for (const object of objects) {
       keep.add(object.id)
-      const entry = this.entries.get(object.id) ?? this.createEntry(object)
+      const nextSpecKey = visualSpecKey(object)
+      const existing = this.entries.get(object.id)
+      const entry = existing ?? this.createEntry(object)
       this.entries.set(object.id, entry)
 
-      // Do not fight the user while they are dragging this very object.
+      // Rebuild procedural shape/text geometry or canvas texture whenever styling edits happen.
+      if (existing && existing.specKey !== nextSpecKey) {
+        existing.specKey = nextSpecKey
+        existing.state = 'pending'
+      }
+
       const beingDragged = this.transform.dragging && this.transform.object === entry.group
       if (!beingDragged) applyVisualTransform(entry.group, object)
 
@@ -275,9 +346,13 @@ export class ViewportEngine {
       if (!object.visible && this.transform.object === entry.group) this.transform.detach()
 
       if (entry.state === 'pending') {
-        const url = urls.get(object.assetId)
-        if (url) this.startLoad(entry, object, url)
-        else if (missing.has(object.assetId)) this.markError(entry)
+        if (!isAssetObject(object)) {
+          this.startLoad(entry, object)
+        } else {
+          const url = urls.get(object.assetId)
+          if (url) this.startLoad(entry, object, url)
+          else if (missing.has(object.assetId)) this.markError(entry)
+        }
       }
     }
 
@@ -321,7 +396,6 @@ export class ViewportEngine {
     this.requestRender()
   }
 
-  // Moves the camera to fit the selected object, or everything when nothing is selected.
   frame(selectedId: string | null) {
     const box = new THREE.Box3()
     const selected = selectedId ? this.entries.get(selectedId) : undefined

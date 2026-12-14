@@ -19,7 +19,7 @@ type HeroState =
   | { status: 'ready'; experience: PublicExperience; urls: Map<string, string>; view: ViewData }
 
 const demoSlug = isValidSlug(DEMO_EXPERIENCE_SLUG) ? DEMO_EXPERIENCE_SLUG : null
-const boxClass = 'h-[320px] w-full rounded-card md:h-[400px]'
+const boxClass = 'border-flash h-[320px] w-full rounded-[1.5rem] md:h-[400px]'
 
 function modelBytes(experience: PublicExperience): number {
   return experience.assets
@@ -51,7 +51,7 @@ function Placeholder({ busy }: { busy: boolean }) {
   return (
     <div
       role="status"
-      className={`${boxClass} bg-white/10 ${busy ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+      className={`${boxClass} bg-white/[0.04] ${busy ? 'animate-pulse motion-reduce:animate-none' : ''}`}
     >
       <span className="sr-only">Loading the 3D model</span>
     </div>
@@ -102,13 +102,13 @@ export function HeroModel() {
 
   if (state.status === 'idle') {
     return (
-      <div className={`${boxClass} grid place-items-center bg-white/5 p-6 text-center`}>
+      <div className={`${boxClass} grid place-items-center p-6 text-center`}>
         <div>
-          <p className="mb-3 text-sm text-brand-warm">
-            3D sample · {formatBytes(modelBytes(state.experience))}
+          <p className="mb-3 font-mono text-xs uppercase tracking-[0.12em] text-[#b2b0b7]">
+            Interactive 3D sample · {formatBytes(modelBytes(state.experience))}
           </p>
           <Button variant="light" onClick={() => void start(state.experience)}>
-            Load the 3D model
+            Load interactive 3D preview
           </Button>
         </div>
       </div>
@@ -117,12 +117,7 @@ export function HeroModel() {
 
   return (
     <Suspense fallback={<Placeholder busy />}>
-      <HeroStage
-        models={state.view.models}
-        urls={state.urls}
-        missing={state.view.missing}
-        
-      />
+      <HeroStage models={state.view.models} urls={state.urls} missing={state.view.missing} />
     </Suspense>
   )
 }

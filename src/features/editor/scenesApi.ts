@@ -87,3 +87,12 @@ export async function copyScene(sourceProjectId: string, targetProjectId: string
     .insert({ project_id: targetProjectId, schema_version: data.schema_version, data: data.data })
   if (insertError) throw new Error(insertError.message)
 }
+
+export async function seedProjectScene(projectId: string, scene: Scene): Promise<void> {
+  if (scene.objects.length === 0 && !scene.settings) return
+  if (!sceneSchema.safeParse(scene).success) return
+  const { error } = await supabase
+    .from('scenes')
+    .insert({ project_id: projectId, schema_version: CURRENT_SCHEMA_VERSION, data: scene })
+  if (error && error.code !== '23505') throw new Error(error.message)
+}

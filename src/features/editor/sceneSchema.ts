@@ -6,6 +6,11 @@ export const MAX_OBJECTS = 200
 const coordinate = z.number().min(-10000).max(10000)
 const degrees = z.number().min(-3600).max(3600)
 const scaleValue = z.number().min(0.001).max(1000)
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+
+export const animationTypeSchema = z.enum(['none', 'spin-y', 'float', 'pulse'])
+export const tapActionSchema = z.enum(['none', 'toggle-spin', 'toggle-visible', 'play-audio', 'open-url'])
+export const shapeGeometrySchema = z.enum(['box', 'sphere', 'cylinder', 'torus', 'plane'])
 
 const baseFields = {
   id: z.string().uuid(),
@@ -19,11 +24,22 @@ const transformFields = {
   scale: z.tuple([scaleValue, scaleValue, scaleValue]),
 }
 
+const interactiveFields = {
+  animation: animationTypeSchema.optional(),
+  animationSpeed: z.number().min(0.1).max(10).optional(),
+  tapAction: tapActionSchema.optional(),
+  tapUrl: z.string().trim().max(500).optional(),
+  tapAudioId: z.string().uuid().optional(),
+  variantGroup: z.string().trim().max(60).optional(),
+  variantName: z.string().trim().max(60).optional(),
+}
+
 const modelObjectSchema = z.object({
   ...baseFields,
   type: z.literal('model'),
   assetId: z.string().uuid(),
   ...transformFields,
+  ...interactiveFields,
 })
 
 const imageObjectSchema = z.object({
@@ -32,6 +48,7 @@ const imageObjectSchema = z.object({
   assetId: z.string().uuid(),
   ...transformFields,
   opacity: z.number().min(0).max(1).default(1),
+  ...interactiveFields,
 })
 
 const videoObjectSchema = z.object({
@@ -41,6 +58,31 @@ const videoObjectSchema = z.object({
   ...transformFields,
   opacity: z.number().min(0).max(1).default(1),
   loop: z.boolean().default(true),
+  ...interactiveFields,
+})
+
+const shapeObjectSchema = z.object({
+  ...baseFields,
+  type: z.literal('shape'),
+  geometry: shapeGeometrySchema,
+  color: hexColor.default('#915cff'),
+  metalness: z.number().min(0).max(1).default(0.35),
+  roughness: z.number().min(0).max(1).default(0.35),
+  opacity: z.number().min(0).max(1).default(1),
+  ...transformFields,
+  ...interactiveFields,
+})
+
+const textObjectSchema = z.object({
+  ...baseFields,
+  type: z.literal('text'),
+  content: z.string().trim().min(1).max(200),
+  color: hexColor.default('#f5f4f7'),
+  backgroundColor: hexColor.optional(),
+  fontSize: z.number().min(16).max(128).default(48),
+  opacity: z.number().min(0).max(1).default(1),
+  ...transformFields,
+  ...interactiveFields,
 })
 
 const audioObjectSchema = z.object({
@@ -51,10 +93,20 @@ const audioObjectSchema = z.object({
   loop: z.boolean(),
 })
 
+export const sceneSettingsSchema = z.object({
+  ambientIntensity: z.number().min(0).max(3).default(0.85),
+  keyIntensity: z.number().min(0).max(5).default(1.35),
+  keyColor: hexColor.default('#ffffff'),
+  autoRotate: z.boolean().default(false),
+  loadingTitle: z.string().trim().max(80).optional(),
+})
+
 export const sceneObjectSchema = z.discriminatedUnion('type', [
   modelObjectSchema,
   imageObjectSchema,
   videoObjectSchema,
+  shapeObjectSchema,
+  textObjectSchema,
   audioObjectSchema,
 ])
 
@@ -62,6 +114,7 @@ export const sceneSchema = z
   .object({
     schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
     targetAssetId: z.string().uuid().optional(),
+    settings: sceneSettingsSchema.optional(),
     objects: z.array(sceneObjectSchema).max(MAX_OBJECTS),
   })
   .refine((scene) => new Set(scene.objects.map((object) => object.id)).size === scene.objects.length, {
@@ -69,15 +122,34 @@ export const sceneSchema = z
   })
 
 export type Scene = z.infer<typeof sceneSchema>
+export type SceneSettings = z.infer<typeof sceneSettingsSchema>
 export type SceneObject = z.infer<typeof sceneObjectSchema>
 export type ModelObject = z.infer<typeof modelObjectSchema>
 export type ImageObject = z.infer<typeof imageObjectSchema>
 export type VideoObject = z.infer<typeof videoObjectSchema>
+export type ShapeObject = z.infer<typeof shapeObjectSchema>
+export type TextObject = z.infer<typeof textObjectSchema>
 export type AudioObject = z.infer<typeof audioObjectSchema>
-export type VisualObject = ModelObject | ImageObject | VideoObject
+export type VisualObject = ModelObject | ImageObject | VideoObject | ShapeObject | TextObject
+export type AnimationType = z.infer<typeof animationTypeSchema>
+export type TapAction = z.infer<typeof tapActionSchema>
+export type ShapeGeometry = z.infer<typeof shapeGeometrySchema>
+
+export const DEFAULT_SCENE_SETTINGS: SceneSettings = {
+  ambientIntensity: 0.85,
+  keyIntensity: 1.35,
+  keyColor: '#ffffff',
+  autoRotate: false,
+}
 
 export function isVisualObject(object: SceneObject): object is VisualObject {
-  return object.type === 'model' || object.type === 'image' || object.type === 'video'
+  return object.type !== 'audio'
+}
+
+export function isAssetObject(
+  object: SceneObject,
+): object is ModelObject | ImageObject | VideoObject | AudioObject {
+  return 'assetId' in object
 }
 
 export type ParseSceneResult = { ok: true; scene: Scene } | { ok: false; message: string }

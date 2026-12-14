@@ -87,19 +87,15 @@ export function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="mt-1 text-sm text-neutral-700">
-          Update your profile, workspace name, and check storage usage.
+        <p className="text-eyebrow">Configuration</p>
+        <h1 className="mt-1 text-2xl font-medium text-white">Settings</h1>
+        <p className="mt-1 text-sm text-[#b2b0b7]">
+          Update your profile, workspace name, and inspect storage usage.
         </p>
       </div>
 
-      <form onSubmit={(event) => void handleSave(event)} className="max-w-lg space-y-4 rounded-card bg-brand-paper p-5">
-        <TextField
-          id="settings-email"
-          label="Account email"
-          value={state.email}
-          disabled
-        />
+      <form onSubmit={(event) => void handleSave(event)} className="border-flash max-w-lg space-y-4 rounded-[1.5rem] p-6">
+        <TextField id="settings-email" label="Account email" value={state.email} disabled />
         <TextField
           id="settings-display-name"
           label="Display name"
@@ -122,15 +118,15 @@ export function SettingsPage() {
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
-      <section aria-labelledby="storage-heading" className="max-w-lg space-y-2 rounded-card bg-brand-paper p-5 text-sm">
-        <h2 id="storage-heading" className="text-lg font-semibold">Storage &amp; diagnostics</h2>
-        <p>
-          Assets stored: <strong>{state.assetCount}</strong> ({formatBytes(state.usedBytes)} total, max 50 MB per file).
+      <section aria-labelledby="storage-heading" className="border-flash max-w-lg space-y-2 rounded-[1.5rem] p-6 text-sm">
+        <h2 id="storage-heading" className="text-lg font-medium text-white">Storage &amp; diagnostics</h2>
+        <p className="text-[#b2b0b7]">
+          Assets stored: <strong className="text-white">{state.assetCount}</strong> ({formatBytes(state.usedBytes)} total, max 50 MB per file).
         </p>
         <p className="pt-2">
-          <Link to="/forgot-password" className="font-medium text-brand-link underline">Reset password</Link>
-          {' · '}
-          <Link to="/diag" className="font-medium text-brand-link underline">Device &amp; network check (/diag)</Link>
+          <Link to="/forgot-password" className="font-medium text-[#dd8bf6] underline">Reset password</Link>
+          <span className="text-[#6f6d78]"> · </span>
+          <Link to="/diag" className="font-medium text-[#dd8bf6] underline">Device &amp; network check (/diag)</Link>
         </p>
       </section>
     </div>

@@ -3,7 +3,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
-import type { VisualObject } from '../sceneSchema'
+import type { ShapeObject, TextObject, VisualObject } from '../sceneSchema'
 import { toRadians } from './transformMath'
 
 export function disposeObject3D(root: THREE.Object3D) {
@@ -28,6 +28,88 @@ export function applyVisualTransform(group: THREE.Group, object: VisualObject) {
   const rotation = toRadians(object.rotation)
   group.rotation.set(rotation[0], rotation[1], rotation[2])
   group.scale.set(...object.scale)
+  group.userData.visualObject = object
+  group.userData.baseY = object.position[1]
+  group.userData.baseScale = [...object.scale]
+}
+
+function buildShapeMesh(object: ShapeObject): THREE.Mesh {
+  let geometry: THREE.BufferGeometry
+  switch (object.geometry) {
+    case 'sphere':
+      geometry = new THREE.SphereGeometry(0.45, 32, 24)
+      break
+    case 'cylinder':
+      geometry = new THREE.CylinderGeometry(0.42, 0.42, 0.9, 32)
+      break
+    case 'torus':
+      geometry = new THREE.TorusGeometry(0.4, 0.14, 20, 48)
+      break
+    case 'plane':
+      geometry = new THREE.PlaneGeometry(1.1, 1.1)
+      break
+    default:
+      geometry = new THREE.BoxGeometry(0.85, 0.85, 0.85)
+  }
+
+  const material = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(object.color),
+    metalness: object.metalness,
+    roughness: object.roughness,
+    transparent: object.opacity < 1,
+    opacity: object.opacity,
+    side: object.geometry === 'plane' ? THREE.DoubleSide : THREE.FrontSide,
+  })
+
+  return new THREE.Mesh(geometry, material)
+}
+
+function buildTextMesh(object: TextObject): THREE.Mesh {
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  const fontSize = object.fontSize || 48
+  const font = `600 ${fontSize * 2}px "Geist", "Segoe UI", system-ui, sans-serif`
+
+  let textWidth = 320
+  if (ctx) {
+    ctx.font = font
+    textWidth = Math.max(240, Math.min(2048, Math.ceil(ctx.measureText(object.content).width + 96)))
+  }
+  const height = Math.max(128, Math.ceil(fontSize * 3.1))
+  canvas.width = textWidth
+  canvas.height = height
+
+  if (ctx) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    if (object.backgroundColor) {
+      ctx.fillStyle = object.backgroundColor
+      ctx.beginPath()
+      ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 28)
+      ctx.fill()
+      ctx.strokeStyle = 'rgba(221,139,246,0.55)'
+      ctx.lineWidth = 4
+      ctx.stroke()
+    }
+    ctx.font = font
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = object.color
+    ctx.fillText(object.content, canvas.width / 2, canvas.height / 2, canvas.width - 64)
+  }
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  const worldHeight = 0.45
+  const aspect = canvas.width / canvas.height
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(worldHeight * aspect, worldHeight),
+    new THREE.MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      opacity: object.opacity,
+      side: THREE.DoubleSide,
+    }),
+  )
 }
 
 export function createSharedVisualLoader() {
@@ -115,10 +197,10 @@ export function createSharedVisualLoader() {
     return mesh
   }
 
-  async function loadVisualObject(
-    object: VisualObject,
-    url: string,
-  ): Promise<THREE.Object3D> {
+  async function loadVisualObject(object: VisualObject, url?: string): Promise<THREE.Object3D> {
+    if (object.type === 'shape') return buildShapeMesh(object)
+    if (object.type === 'text') return buildTextMesh(object)
+    if (!url) throw new Error(`Missing URL for ${object.name}`)
     if (object.type === 'model') return loadModelInstance(object.assetId, url)
     if (object.type === 'image') return loadImageMesh(url, object.opacity)
     return loadVideoMesh(url, object.opacity, object.loop)

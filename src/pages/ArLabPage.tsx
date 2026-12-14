@@ -228,7 +228,7 @@ function ArLabContent({ slug, title, urls, view }: ContentProps) {
           <div
             ref={blockXrSelect}
             data-ar-controls="true"
-            className="pointer-events-auto absolute inset-x-3 bottom-3 space-y-3 rounded-card bg-brand-paper/95 p-4 text-brand-ink"
+            className="border-flash pointer-events-auto absolute inset-x-3 bottom-3 space-y-3 rounded-2xl p-4 text-white backdrop-blur-md"
           >
             <p role="status" className="text-sm font-medium">{phaseText[phase]}</p>
 

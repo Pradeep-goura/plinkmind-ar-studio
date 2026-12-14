@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import type { VisualObject } from '../editor/sceneSchema'
+import { attachTapRaycaster, stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
 import { OrientationLook, askMotionPermission } from './orientation'
@@ -105,11 +106,20 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
 
       resize()
       window.addEventListener('resize', resize)
+      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group)
+      let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
+        const now = performance.now()
+        const delta = Math.min((now - lastTick) / 1000, 0.1)
+        lastTick = now
+        stepSceneGroupMotion(built.group, now / 1000, delta)
         look?.apply(camera)
         renderer?.render(scene, camera)
       })
-      cleanupRef.current = stopAll
+      cleanupRef.current = () => {
+        detachTap()
+        stopAll()
+      }
       onArStart?.()
     } catch (caught) {
       stopAll()
@@ -135,7 +145,7 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
           >
             Stop 360°
           </Button>
-          <span className="text-sm text-neutral-700">Turn on the spot (phone) or drag to look around.</span>
+          <span className="text-sm text-[#b2b0b7]">Turn on the spot (phone) or drag to look around.</span>
         </div>
       )}
 

@@ -6,9 +6,9 @@ import { Notice } from '../components/ui/Notice'
 import { TextField } from '../components/ui/TextField'
 import { friendlyAuthError } from '../features/auth/authErrors'
 import { useAuth } from '../features/auth/useAuth'
+import { SIGNUPS_OPEN } from '../lib/config'
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client'
 import { firstError, registerSchema } from '../lib/validation/forms'
-import { SIGNUPS_OPEN } from '../lib/config'
 
 export function RegisterPage() {
   const { user } = useAuth()
@@ -17,24 +17,25 @@ export function RegisterPage() {
   const [busy, setBusy] = useState(false)
 
   if (user) return <Navigate to="/dashboard" replace />
-    if (!SIGNUPS_OPEN) {
+  if (!SIGNUPS_OPEN) {
     return (
-      <div className="mx-auto max-w-md rounded-card bg-brand-paper p-8">
-        <h1 className="text-2xl font-semibold">Registration is invite-only</h1>
-        <p className="mt-3 text-sm">
-          Plinkmind AR Studio is in a closed beta. New accounts are created by the Plinkmind team.
+      <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+        <p className="text-eyebrow">Closed beta</p>
+        <h1 className="mt-2 text-2xl font-medium text-white">Registration is invite-only</h1>
+        <p className="mt-3 text-sm leading-relaxed text-[#b2b0b7]">
+          Plinkmind AR Studio is in closed beta. Workspace accounts are provisioned by the Plinkmind team.
         </p>
-        <p className="mt-4 text-sm">
+        <p className="mt-5 flex flex-wrap gap-3 text-sm">
           <a
-            href="https://www.plinkmind.world/"
+            href="https://plinkmind.tech/"
             target="_blank"
             rel="noreferrer"
-            className="font-medium text-brand-link underline"
+            className="font-medium text-[#dd8bf6] underline"
           >
             Contact Plinkmind
-          </a>{' '}
-          ·{' '}
-          <Link to="/sign-in" className="font-medium text-brand-link underline">
+          </a>
+          <span className="text-[#6f6d78]">·</span>
+          <Link to="/sign-in" className="font-medium text-[#dd8bf6] underline">
             Sign in
           </Link>
         </p>
@@ -79,17 +80,33 @@ export function RegisterPage() {
     } finally {
       setBusy(false)
     }
-    // If a session exists, the user is signed in and this page redirects to the dashboard.
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-card bg-brand-paper p-8">
-      <h1 className="text-2xl font-semibold">Create an account</h1>
+    <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+      <p className="text-eyebrow">New creator</p>
+      <h1 className="mt-2 text-2xl font-medium text-white">Create an account</h1>
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         <TextField id="name" name="name" label="Full name" autoComplete="name" required />
         <TextField id="email" name="email" type="email" label="Email" autoComplete="email" required />
-        <TextField id="password" name="password" type="password" label="Password (at least 8 characters)" autoComplete="new-password" required minLength={8} />
-        <TextField id="confirm" name="confirm" type="password" label="Confirm password" autoComplete="new-password" required minLength={8} />
+        <TextField
+          id="password"
+          name="password"
+          type="password"
+          label="Password (at least 8 characters)"
+          autoComplete="new-password"
+          required
+          minLength={8}
+        />
+        <TextField
+          id="confirm"
+          name="confirm"
+          type="password"
+          label="Confirm password"
+          autoComplete="new-password"
+          required
+          minLength={8}
+        />
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? 'Creating account...' : 'Register'}
         </Button>
@@ -108,9 +125,11 @@ export function RegisterPage() {
         </div>
       )}
 
-      <p className="mt-6 text-sm">
-        Already have an account?{' '}
-        <Link to="/sign-in" className="font-medium text-brand-link underline">Sign in</Link>
+      <p className="mt-6 border-t border-white/10 pt-4 text-sm text-[#b2b0b7]">
+        Already registered?{' '}
+        <Link to="/sign-in" className="font-medium text-[#dd8bf6] hover:underline">
+          Sign in
+        </Link>
       </p>
     </div>
   )

@@ -194,8 +194,24 @@ begin
 
   for v_object in select value from jsonb_array_elements(v_objects) loop
     if jsonb_typeof(v_object) is distinct from 'object'
-       or coalesce(v_object ->> 'type', '') not in ('model', 'audio', 'image', 'video') then
+       or coalesce(v_object ->> 'type', '') not in ('model', 'audio', 'image', 'video', 'shape', 'text') then
       raise exception 'The scene contains an unsupported object';
+    end if;
+
+    if (v_object ->> 'type') in ('shape', 'text') then
+      if not private.valid_vec3(v_object -> 'position', -10000, 10000)
+         or not private.valid_vec3(v_object -> 'rotation', -3600, 3600)
+         or not private.valid_vec3(v_object -> 'scale', 0.001, 1000) then
+        raise exception 'An object in the scene has out-of-range transform values';
+      end if;
+      if (v_object -> 'opacity') is not null
+         and ((v_object ->> 'opacity')::double precision < 0 or (v_object ->> 'opacity')::double precision > 1) then
+        raise exception 'Opacity must be between 0 and 1';
+      end if;
+      if (v_object -> 'visible') = 'true'::jsonb then
+        v_visible_visuals := v_visible_visuals + 1;
+      end if;
+      continue;
     end if;
 
     begin
@@ -239,7 +255,7 @@ begin
   end loop;
 
   if v_visible_visuals = 0 then
-    raise exception 'Add at least one visible 3D model, image, or video before publishing';
+    raise exception 'Add at least one visible 3D model, shape, text, image, or video before publishing';
   end if;
 
   select * into v_experience from public.published_experiences where project_id = p_project_id;

@@ -11,6 +11,8 @@ import {
   addAudio,
   addImage,
   addModel,
+  addShape,
+  addText,
   addVideo,
   findObject,
   removeObject,
@@ -18,7 +20,8 @@ import {
   setTransform,
   setVisible,
 } from '../features/editor/sceneOps'
-import { MAX_OBJECTS } from '../features/editor/sceneSchema'
+import { MAX_OBJECTS, isAssetObject } from '../features/editor/sceneSchema'
+import type { ShapeGeometry } from '../features/editor/sceneSchema'
 import { useSceneEditor } from '../features/editor/useSceneEditor'
 import { getProject } from '../features/projects/projectsApi'
 import { TRACKING_MODE_LABELS } from '../features/projects/trackingModes'
@@ -41,6 +44,7 @@ function SceneEditor({ projectId }: { projectId: string }) {
   const [extra, setExtra] = useState<ExtraState>({ status: 'loading' })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mode, setMode] = useState<TransformMode>('translate')
+  const [playing, setPlaying] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [publishNotice, setPublishNotice] = useState<{ tone: 'success' | 'error'; text: string; url?: string } | null>(null)
 
@@ -58,7 +62,6 @@ function SceneEditor({ projectId }: { projectId: string }) {
     }
   }, [projectId])
 
-  // Keyboard shortcuts (ignored while typing in a field, so normal text undo still works).
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target as HTMLElement
@@ -94,12 +97,12 @@ function SceneEditor({ projectId }: { projectId: string }) {
     return (
       <div className="mx-auto max-w-xl space-y-3 p-8">
         <Notice tone="error" title="Could not open the editor">{message}</Notice>
-        <Link to="/dashboard" className="font-medium underline">Back to projects</Link>
+        <Link to="/dashboard" className="font-medium text-[#dd8bf6] underline">Back to projects</Link>
       </div>
     )
   }
   if (editor.load.status === 'loading' || extra.status === 'loading') {
-    return <p role="status" className="p-8">Loading the editor...</p>
+    return <p role="status" className="p-8 text-sm text-[#dd8bf6]">Loading the editor...</p>
   }
 
   const assetsById = new Map(extra.assets.map((asset) => [asset.id, asset]))
@@ -127,6 +130,18 @@ function SceneEditor({ projectId }: { projectId: string }) {
   function handleAddAudio(asset: Asset) {
     const id = crypto.randomUUID()
     change(addAudio(scene, asset, id))
+    setSelectedId(id)
+  }
+
+  function handleAddShape(geometry: ShapeGeometry) {
+    const id = crypto.randomUUID()
+    change(addShape(scene, geometry, id))
+    setSelectedId(id)
+  }
+
+  function handleAddText(content: string) {
+    const id = crypto.randomUUID()
+    change(addText(scene, content, id))
     setSelectedId(id)
   }
 
@@ -172,6 +187,8 @@ function SceneEditor({ projectId }: { projectId: string }) {
         canRedo={editor.canRedo}
         onUndo={undo}
         onRedo={redo}
+        playing={playing}
+        onTogglePlay={() => setPlaying((p) => !p)}
         saveLabel={editor.saveLabel}
         saveMessage={editor.saveMessage}
         onRetry={editor.retry}
@@ -180,12 +197,12 @@ function SceneEditor({ projectId }: { projectId: string }) {
       />
 
       {publishNotice && (
-        <div className="mx-auto max-w-[1400px] px-4 pt-3">
+        <div className="mx-auto max-w-[1440px] px-4 pt-3">
           <Notice tone={publishNotice.tone}>
             <span>{publishNotice.text}</span>{' '}
             {publishNotice.url && (
               <a href={publishNotice.url} target="_blank" rel="noreferrer" className="font-medium underline">
-                Open live AR link
+                Open live AR link -&gt;
               </a>
             )}
           </Notice>
@@ -193,30 +210,30 @@ function SceneEditor({ projectId }: { projectId: string }) {
       )}
 
       {extra.project.trackingMode === 'image' && (
-        <div className="mx-auto max-w-[1400px] px-4 pt-3">
-          <div className="flex flex-wrap items-center gap-3 rounded-card bg-brand-paper p-3 text-sm">
-            <label htmlFor="target-image-select" className="font-medium">
+        <div className="mx-auto max-w-[1440px] px-4 pt-3">
+          <div className="border-flash flex flex-wrap items-center gap-3 rounded-2xl p-3.5 text-sm">
+            <label htmlFor="target-image-select" className="font-medium text-white">
               Photo recognition target image:
             </label>
             <select
               id="target-image-select"
               value={scene.targetAssetId ?? ''}
               onChange={(event) => change(setTargetAssetId(scene, event.target.value || undefined))}
-              className="rounded-md border border-neutral-500 bg-white px-3 py-1.5"
+              className="rounded-lg border border-white/15 bg-[#0d0b12] px-3 py-1.5 text-xs text-white"
             >
               <option value="">Choose an uploaded image...</option>
               {imageAssets.map((img) => (
                 <option key={img.id} value={img.id}>{img.originalName}</option>
               ))}
             </select>
-            <span className="text-xs text-neutral-700">
-              High-contrast, detailed pictures track best on phones.
+            <span className="text-xs text-[#b2b0b7]">
+              High-contrast, detailed artwork tracks fastest on phone cameras.
             </span>
           </div>
         </div>
       )}
 
-      <div className="mx-auto grid max-w-[1400px] gap-4 p-4 lg:grid-cols-[280px_1fr_300px]">
+      <div className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-[290px_1fr_320px]">
         <div className="space-y-4">
           <HierarchyPanel
             scene={scene}
@@ -233,15 +250,18 @@ function SceneEditor({ projectId }: { projectId: string }) {
             onAddImage={handleAddImage}
             onAddVideo={handleAddVideo}
             onAddAudio={handleAddAudio}
+            onAddShape={handleAddShape}
+            onAddText={handleAddText}
           />
         </div>
 
-        <Suspense fallback={<p role="status">Loading the 3D viewport...</p>}>
+        <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Loading the 3D viewport...</p>}>
           <Viewport
             scene={scene}
             assets={extra.assets}
             selectedId={selectedId}
             mode={mode}
+            playing={playing}
             onModeChange={setMode}
             onSelect={setSelectedId}
             onTransformEnd={(id, transform) => change(setTransform(scene, id, transform))}
@@ -251,7 +271,7 @@ function SceneEditor({ projectId }: { projectId: string }) {
         <PropertiesPanel
           scene={scene}
           object={selected}
-          asset={selected ? assetsById.get(selected.assetId) : undefined}
+          asset={selected && isAssetObject(selected) ? assetsById.get(selected.assetId) : undefined}
           onChange={change}
         />
       </div>
@@ -267,7 +287,7 @@ export function EditorPage() {
     return (
       <div className="mx-auto max-w-xl space-y-3 p-8">
         <Notice tone="error" title="Project not found">This editor link is not valid.</Notice>
-        <Link to="/dashboard" className="font-medium underline">Back to projects</Link>
+        <Link to="/dashboard" className="font-medium text-[#dd8bf6] underline">Back to projects</Link>
       </div>
     )
   }

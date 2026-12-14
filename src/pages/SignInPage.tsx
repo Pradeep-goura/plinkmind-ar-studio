@@ -6,9 +6,9 @@ import { Notice } from '../components/ui/Notice'
 import { TextField } from '../components/ui/TextField'
 import { friendlyAuthError } from '../features/auth/authErrors'
 import { useAuth } from '../features/auth/useAuth'
+import { SIGNUPS_OPEN } from '../lib/config'
 import { isSupabaseConfigured, supabase } from '../lib/supabase/client'
 import { firstError, signInSchema } from '../lib/validation/forms'
-import { SIGNUPS_OPEN } from '../lib/config'
 
 export function SignInPage() {
   const { user } = useAuth()
@@ -46,11 +46,21 @@ export function SignInPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md rounded-card bg-brand-paper p-8">
-      <h1 className="text-2xl font-semibold">Sign in</h1>
+    <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+      <p className="text-eyebrow">Studio access</p>
+      <h1 className="mt-2 text-2xl font-medium text-white">Sign in to continue</h1>
+      <p className="mt-1 text-sm text-[#b2b0b7]">Access your projects, 3D scenes, and published links.</p>
+
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         <TextField id="email" name="email" type="email" label="Email" autoComplete="email" required />
-        <TextField id="password" name="password" type="password" label="Password" autoComplete="current-password" required />
+        <TextField
+          id="password"
+          name="password"
+          type="password"
+          label="Password"
+          autoComplete="current-password"
+          required
+        />
         <Button type="submit" className="w-full" disabled={busy}>
           {busy ? 'Signing in...' : 'Sign in'}
         </Button>
@@ -60,21 +70,28 @@ export function SignInPage() {
         <div className="mt-4 space-y-2">
           <Notice tone="error">{error}</Notice>
           <p className="text-xs">
-            <Link to="/diag" className="font-medium text-brand-link underline">Run device &amp; network check (/diag)</Link>
+            <Link to="/diag" className="font-medium text-[#dd8bf6] underline">
+              Run device &amp; network check (/diag)
+            </Link>
           </p>
         </div>
       )}
 
-      <p className="mt-6 text-sm">
-        <Link to="/forgot-password" className="font-medium text-brand-link underline">Forgot password?</Link>
-      </p>
-            {SIGNUPS_OPEN && (
-        <p className="mt-2 text-sm">
-          No account yet?{' '}
-          <Link to="/register" className="font-medium text-brand-link underline">Register</Link>
+      <div className="mt-6 space-y-2 border-t border-white/10 pt-4 text-sm text-[#b2b0b7]">
+        <p>
+          <Link to="/forgot-password" className="font-medium text-[#dd8bf6] hover:underline">
+            Forgot password?
+          </Link>
         </p>
-      )}
-      
+        {SIGNUPS_OPEN && (
+          <p>
+            No account yet?{' '}
+            <Link to="/register" className="font-medium text-[#dd8bf6] hover:underline">
+              Create an account
+            </Link>
+          </p>
+        )}
+      </div>
     </div>
   )
 }

@@ -165,14 +165,18 @@ export function TeamPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Team</h1>
-        <p className="mt-1 text-sm text-neutral-700">
+        <p className="text-eyebrow">Workspace access</p>
+        <h1 className="mt-1 text-2xl font-medium text-white">Team &amp; roles</h1>
+        <p className="mt-1 text-sm text-[#b2b0b7]">
           Manage who can view, edit, and publish AR projects in this workspace.
         </p>
       </div>
 
       {canManage && (
-        <form onSubmit={(event) => void handleInvite(event)} className="grid gap-3 rounded-card bg-brand-paper p-5 sm:grid-cols-[1fr_160px_auto] sm:items-end">
+        <form
+          onSubmit={(event) => void handleInvite(event)}
+          className="border-flash grid gap-3 rounded-[1.5rem] p-5 sm:grid-cols-[1fr_160px_auto] sm:items-end"
+        >
           <TextField
             id="invite-email"
             type="email"
@@ -183,12 +187,14 @@ export function TeamPage() {
             required
           />
           <div>
-            <label htmlFor="invite-role" className="mb-1 block text-sm font-medium">Role</label>
+            <label htmlFor="invite-role" className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-[#b2b0b7]">
+              Role
+            </label>
             <select
               id="invite-role"
               value={role}
               onChange={(event) => setRole(event.target.value as InviteRole)}
-              className="w-full rounded-md border border-neutral-500 bg-brand-paper px-3 py-2"
+              className="w-full rounded-xl border border-white/15 bg-[#0d0b12] px-3 py-2.5 text-sm text-white"
             >
               {isOwner && <option value="admin">Admin</option>}
               <option value="editor">Editor</option>
@@ -201,14 +207,14 @@ export function TeamPage() {
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
-      <section aria-labelledby="members-heading" className="rounded-card bg-brand-paper p-5">
-        <h2 id="members-heading" className="text-lg font-semibold">Members ({state.members.length})</h2>
-        <ul className="mt-3 divide-y divide-black/10">
+      <section aria-labelledby="members-heading" className="border-flash rounded-[1.5rem] p-5">
+        <h2 id="members-heading" className="text-lg font-medium text-white">Members ({state.members.length})</h2>
+        <ul className="mt-3 divide-y divide-white/10">
           {state.members.map((member) => (
-            <li key={member.userId} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <li key={member.userId} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
               <div>
-                <p className="font-medium">{member.displayName || member.email || 'Member'}</p>
-                {member.email && <p className="text-xs text-neutral-700">{member.email}</p>}
+                <p className="font-medium text-white">{member.displayName || member.email || 'Member'}</p>
+                {member.email && <p className="text-xs text-[#b2b0b7]">{member.email}</p>}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {isOwner && member.role !== 'owner' ? (
@@ -217,7 +223,7 @@ export function TeamPage() {
                     value={member.role}
                     disabled={busy}
                     onChange={(event) => void handleRoleChange(member.userId, event.target.value as InviteRole)}
-                    className="rounded-md border border-neutral-500 bg-brand-paper px-2 py-1 text-sm"
+                    className="rounded-lg border border-white/15 bg-[#0d0b12] px-2.5 py-1 text-xs text-white"
                   >
                     <option value="admin">admin</option>
                     <option value="editor">editor</option>
@@ -227,7 +233,12 @@ export function TeamPage() {
                   <StatusBadge tone="info" label={member.role} />
                 )}
                 {canManage && member.role !== 'owner' && (isOwner || member.role !== 'admin') && (
-                  <Button variant="outline" disabled={busy} onClick={() => void handleRemoveMember(member.userId)}>
+                  <Button
+                    variant="outline"
+                    className="px-3 py-1 text-xs"
+                    disabled={busy}
+                    onClick={() => void handleRemoveMember(member.userId)}
+                  >
                     Remove
                   </Button>
                 )}
@@ -238,16 +249,21 @@ export function TeamPage() {
       </section>
 
       {canManage && state.invites.length > 0 && (
-        <section aria-labelledby="invites-heading" className="rounded-card bg-brand-paper p-5">
-          <h2 id="invites-heading" className="text-lg font-semibold">Pending invites ({state.invites.length})</h2>
-          <ul className="mt-3 divide-y divide-black/10">
+        <section aria-labelledby="invites-heading" className="border-flash rounded-[1.5rem] p-5">
+          <h2 id="invites-heading" className="text-lg font-medium text-white">Pending invites ({state.invites.length})</h2>
+          <ul className="mt-3 divide-y divide-white/10">
             {state.invites.map((invite) => (
-              <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <li key={invite.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5">
                 <div>
-                  <p className="font-medium">{invite.email}</p>
-                  <p className="text-xs text-neutral-700">Role: {invite.role}</p>
+                  <p className="font-medium text-white">{invite.email}</p>
+                  <p className="text-xs text-[#b2b0b7]">Role: {invite.role}</p>
                 </div>
-                <Button variant="outline" disabled={busy} onClick={() => void handleRevokeInvite(invite.id)}>
+                <Button
+                  variant="outline"
+                  className="px-3 py-1 text-xs"
+                  disabled={busy}
+                  onClick={() => void handleRevokeInvite(invite.id)}
+                >
                   Cancel invite
                 </Button>
               </li>

@@ -13,27 +13,31 @@ export function DemoViewer() {
   return (
     <section
       aria-labelledby="phone-heading"
-      className="flex flex-wrap items-center gap-6 rounded-card bg-brand-paper p-6"
+      className="border-flash flex flex-wrap items-center gap-8 rounded-[1.75rem] p-6 md:p-8"
     >
-      <div className="min-w-[220px] flex-1">
-        <div className="mb-2 flex flex-wrap items-center gap-3">
-          <h2 id="phone-heading" className="text-2xl font-semibold">Try it on your phone</h2>
+      <div className="min-w-[240px] flex-1">
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <h2 id="phone-heading" className="text-2xl font-medium text-white">
+            Try it on your phone
+          </h2>
           <StatusBadge tone="sample" label="Sample experience" />
         </div>
-        <p className="text-sm">
-          Scan the code with your phone camera to open the sample and place it in your room with AR.
-          AR needs a supported phone, and results can differ between devices.
+        <p className="max-w-xl text-sm leading-relaxed text-[#b2b0b7]">
+          Scan the code with your phone camera to open the live experience and place it in your room
+          with AR. Tracking behavior can vary by phone model and lighting.
         </p>
         <a
           href={phoneUrl}
           target="_blank"
           rel="noreferrer"
-          className="mt-3 block text-sm font-medium text-brand-link underline"
+          className="mt-4 inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[0.12em] text-[#dd8bf6] hover:text-white"
         >
-          Open the AR page
+          Open the AR experience -&gt;
         </a>
       </div>
-      <QrCode text={phoneUrl} filename="plinkmind-sample-qr.png" showDownload={false} />
+      <div className="rounded-2xl border border-white/15 bg-white p-2 shadow-[0_0_40px_rgba(145,92,255,0.28)]">
+        <QrCode text={phoneUrl} filename="plinkmind-sample-qr.png" showDownload={false} />
+      </div>
     </section>
   )
 }

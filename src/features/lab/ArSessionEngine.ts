@@ -1,6 +1,8 @@
 /// <reference types="webxr" />
 import * as THREE from 'three'
+import { isAssetObject } from '../editor/sceneSchema'
 import type { VisualObject } from '../editor/sceneSchema'
+import { stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { applyVisualTransform, createSharedVisualLoader, disposeObject3D } from '../editor/viewport/visualLoader'
 import { clampUserScale, computeAutoFit } from './arMath'
 
@@ -35,6 +37,7 @@ export class ArSessionEngine {
   private baseScale = 1
   private userScale = 1
   private yawDegrees = 0
+  private lastFrameTime = performance.now()
   private disposed = false
 
   constructor(callbacks: ArCallbacks) {
@@ -81,8 +84,8 @@ export class ArSessionEngine {
       visuals
         .filter((item) => item.visible)
         .map(async (item) => {
-          const url = urls.get(item.assetId)
-          if (!url) {
+          const url = isAssetObject(item) ? urls.get(item.assetId) : undefined
+          if (isAssetObject(item) && !url) {
             failed += 1
             return
           }
@@ -142,6 +145,10 @@ export class ArSessionEngine {
   }
 
   private readonly onFrame = (_time: number, frame?: XRFrame) => {
+    const now = performance.now()
+    const delta = Math.min((now - this.lastFrameTime) / 1000, 0.1)
+    this.lastFrameTime = now
+    if (this.content.visible) stepSceneGroupMotion(this.models, now / 1000, delta)
     if (frame) {
       if (!this.placed && this.hitTestSource) this.updateReticle(frame, this.hitTestSource)
       else if (this.placed && this.anchor) this.followAnchor(frame, this.anchor)

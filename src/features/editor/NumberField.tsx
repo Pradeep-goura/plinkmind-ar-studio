@@ -18,7 +18,6 @@ export function NumberField({ id, label, value, min, max, onCommit }: NumberFiel
   const [text, setText] = useState(String(value))
   const [previous, setPrevious] = useState(value)
 
-  // If the value changes from outside (for example Undo), show the new value.
   if (value !== previous) {
     setPrevious(value)
     if (Number(text) !== value) setText(String(value))
@@ -28,7 +27,7 @@ export function NumberField({ id, label, value, min, max, onCommit }: NumberFiel
 
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-xs font-medium">
+      <label htmlFor={id} className="mb-1 block font-mono text-[11px] text-[#b2b0b7]">
         {label}
       </label>
       <input
@@ -42,7 +41,9 @@ export function NumberField({ id, label, value, min, max, onCommit }: NumberFiel
           setText(nextText)
           if (isAcceptable(nextText, min, max)) onCommit(Number(nextText))
         }}
-        className={`w-full rounded-md border px-2 py-1 text-sm ${valid ? 'border-neutral-500' : 'border-red-700'}`}
+        className={`w-full rounded-lg border bg-[#0d0b12] px-2 py-1 text-xs text-white focus:border-[#dd8bf6] focus:outline-none ${
+          valid ? 'border-white/15' : 'border-[#ff6367]'
+        }`}
       />
     </div>
   )

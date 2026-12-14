@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 
 const tones = {
-  info: 'border-blue-700 bg-blue-50',
-  warning: 'border-amber-700 bg-amber-50',
-  error: 'border-red-700 bg-red-50',
-  success: 'border-green-700 bg-green-50',
+  info: 'border-sky-400/35 bg-sky-950/40 text-sky-100',
+  warning: 'border-amber-400/40 bg-amber-950/35 text-amber-100',
+  error: 'border-[#ff6367]/45 bg-[#361015]/70 text-[#ffd2d3]',
+  success: 'border-emerald-400/40 bg-emerald-950/35 text-emerald-100',
 }
 
 type NoticeProps = {
@@ -17,7 +17,7 @@ export function Notice({ tone = 'info', title, children }: NoticeProps) {
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`rounded-md border-l-4 p-4 text-sm text-brand-ink ${tones[tone]}`}
+      className={`rounded-xl border border-l-4 p-4 text-sm backdrop-blur ${tones[tone]}`}
     >
       {title && <p className="font-semibold">{title}</p>}
       <div>{children}</div>

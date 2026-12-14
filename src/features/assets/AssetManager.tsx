@@ -181,10 +181,10 @@ export function AssetManager() {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={(event) => void handleUpload(event)} className="space-y-3 rounded-card bg-brand-paper p-5">
+      <form onSubmit={(event) => void handleUpload(event)} className="border-flash space-y-4 rounded-[1.5rem] p-6">
         <div>
-          <label htmlFor="asset-file" className="mb-1 block text-sm font-medium">
-            Upload a file
+          <label htmlFor="asset-file" className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-[#b2b0b7]">
+            Upload asset file
           </label>
           <input
             id="asset-file"
@@ -192,11 +192,11 @@ export function AssetManager() {
             type="file"
             accept=".glb,.mp3,.ogg,.png,.jpg,.jpeg,.webp,.mp4,.webm"
             onChange={(event) => void handleFileChange(event)}
-            className="block w-full text-sm"
+            className="block w-full text-sm text-[#f5f4f7] file:mr-4 file:rounded-full file:border file:border-white/15 file:bg-white/[0.06] file:px-4 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:border-[#dd8bf6]"
           />
-          <p className="mt-1 text-sm text-neutral-700">
-            3D model (GLB), audio (MP3, OGG), image (PNG, JPEG, WebP) or video (MP4, WebM). Maximum {formatBytes(MAX_FILE_BYTES)} each.
-            Use MP3 for sound: OGG often does not play on iPhone.
+          <p className="mt-2 text-xs leading-relaxed text-[#b2b0b7]">
+            3D model (GLB), audio (MP3, OGG), image (PNG, JPEG, WebP) or video (MP4, WebM). Max {formatBytes(MAX_FILE_BYTES)} per file.
+            Use MP3 for audio: OGG often fails on iPhone.
           </p>
         </div>
         {warning && (
@@ -211,32 +211,32 @@ export function AssetManager() {
         )}
         {progress !== null && (
           <div>
-            <progress value={progress} max={100} className="w-full" aria-label="Upload progress" />
-            <p className="text-sm" role="status">{progress}%</p>
+            <progress value={progress} max={100} className="w-full accent-[#dd8bf6]" aria-label="Upload progress" />
+            <p className="font-mono text-xs text-[#dd8bf6]" role="status">{progress}%</p>
           </div>
         )}
-        <Button type="submit" disabled={busy}>{busy ? 'Working...' : 'Upload'}</Button>
+        <Button type="submit" disabled={busy}>{busy ? 'Working...' : 'Upload file'}</Button>
       </form>
 
-      <p className="text-sm">
-        Storage used by this workspace: <strong>{formatBytes(usedBytes)}</strong> in {state.assets.length}{' '}
-        {state.assets.length === 1 ? 'file' : 'files'}. Your plan's total storage limit is shown on Supabase's Usage page.
+      <p className="text-xs text-[#b2b0b7]">
+        Storage used by this workspace: <strong className="text-white">{formatBytes(usedBytes)}</strong> across {state.assets.length}{' '}
+        {state.assets.length === 1 ? 'file' : 'files'}.
       </p>
 
       {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
       {selected && (
-        <section aria-label="Preview" className="rounded-card bg-brand-paper p-5">
+        <section aria-label="Preview" className="border-flash rounded-[1.5rem] p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="break-words text-lg font-semibold">{selected.originalName}</h2>
-            <Button variant="outline" onClick={() => setSelectedId(null)}>Close preview</Button>
+            <h2 className="break-words text-lg font-medium text-white">{selected.originalName}</h2>
+            <Button variant="outline" className="px-3.5 py-1 text-xs" onClick={() => setSelectedId(null)}>Close preview</Button>
           </div>
           <AssetPreview key={selected.id} asset={selected} />
         </section>
       )}
 
       {state.assets.length === 0 ? (
-        <p className="rounded-md bg-brand-paper p-6 text-center">
+        <p className="border-flash rounded-2xl p-8 text-center text-sm text-[#b2b0b7]">
           No assets yet. Upload your first file above.
         </p>
       ) : (

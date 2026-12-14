@@ -34,16 +34,19 @@ export function ProjectCard(props: ProjectCardProps) {
   }
 
   return (
-    <li className="rounded-card bg-brand-paper p-5">
-      <div className="mb-3 flex flex-wrap gap-2">
+    <li className="border-flash hover-glow rounded-2xl p-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <StatusBadge
-          tone={project.status}
+          tone={project.status === 'published' ? 'published' : 'draft'}
           label={project.status === 'draft' ? 'Draft' : 'Published'}
         />
+        <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#dd8bf6]">
+          {TRACKING_MODE_LABELS[project.trackingMode]}
+        </span>
       </div>
-      <h3 className="break-words text-lg font-semibold">{project.name}</h3>
-      <p className="mt-1 text-sm text-neutral-700">
-        {TRACKING_MODE_LABELS[project.trackingMode]} · Updated{' '}
+      <h3 className="break-words text-xl font-medium text-white">{project.name}</h3>
+      <p className="mt-1 text-xs text-[#b2b0b7]">
+        Updated{' '}
         {new Date(project.updatedAt).toLocaleDateString('en-IN', {
           day: 'numeric',
           month: 'short',
@@ -51,7 +54,7 @@ export function ProjectCard(props: ProjectCardProps) {
         })}
       </p>
       {analytics && (
-        <p className="mt-1 text-xs text-neutral-600">
+        <p className="mt-1.5 font-mono text-xs text-[#8f8c97]">
           {analytics.views} views · {analytics.arStarts} AR starts
           {analytics.targetFounds > 0 && ` · ${analytics.targetFounds} target locks`}
         </p>
@@ -59,7 +62,7 @@ export function ProjectCard(props: ProjectCardProps) {
 
       {mode === 'rename' && (
         <form className="mt-4 space-y-2" onSubmit={submitRename}>
-          <label htmlFor={`rename-${project.id}`} className="block text-sm font-medium">
+          <label htmlFor={`rename-${project.id}`} className="block text-xs font-medium text-[#b2b0b7]">
             New name
           </label>
           <input
@@ -67,25 +70,30 @@ export function ProjectCard(props: ProjectCardProps) {
             name="name"
             defaultValue={project.name}
             required
-            className="w-full rounded-md border border-neutral-500 px-3 py-2"
+            className="w-full rounded-xl border border-white/15 bg-[#0d0b12] px-3 py-2 text-sm text-white"
           />
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy}>Save</Button>
-            <Button variant="outline" onClick={() => setMode('view')}>Cancel</Button>
+            <Button type="submit" className="px-4 py-1.5 text-xs" disabled={busy}>Save</Button>
+            <Button variant="outline" className="px-4 py-1.5 text-xs" onClick={() => setMode('view')}>Cancel</Button>
           </div>
         </form>
       )}
 
       {mode === 'delete' && (
-        <div className="mt-4 rounded-md border border-red-700 bg-red-50 p-3 text-sm" role="group" aria-label="Confirm delete">
+        <div
+          className="mt-4 rounded-xl border border-[#ff6367]/45 bg-[#361015]/70 p-3.5 text-xs text-[#ffd2d3]"
+          role="group"
+          aria-label="Confirm delete"
+        >
           <p>
-            Delete "{project.name}"? This cannot be undone.
+            Delete &ldquo;{project.name}&rdquo;? This cannot be undone.
             {project.status === 'published' &&
-              ' This project is published, so its public link and QR code will stop working.'}
+              ' Its public link and QR code will stop working.'}
           </p>
           <div className="mt-3 flex gap-2">
             <Button
               variant="danger"
+              className="px-4 py-1.5 text-xs"
               disabled={busy}
               onClick={() => {
                 setMode('view')
@@ -94,7 +102,7 @@ export function ProjectCard(props: ProjectCardProps) {
             >
               Yes, delete
             </Button>
-            <Button variant="outline" onClick={() => setMode('view')}>Cancel</Button>
+            <Button variant="outline" className="px-4 py-1.5 text-xs" onClick={() => setMode('view')}>Cancel</Button>
           </div>
         </div>
       )}
@@ -102,10 +110,18 @@ export function ProjectCard(props: ProjectCardProps) {
       {mode === 'view' && (
         <>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="outline" disabled={busy} onClick={() => setMode('rename')}>Rename</Button>
-            <Button variant="outline" disabled={busy} onClick={onDuplicate}>Duplicate</Button>
-            <Button variant="outline" disabled={busy} onClick={() => setMode('delete')}>Delete</Button>
-            <ButtonLink to={`/dashboard/projects/${project.id}/editor`} variant="outline">Open editor</ButtonLink>
+            <ButtonLink to={`/dashboard/projects/${project.id}/editor`} className="px-4 py-1.5 text-xs">
+              Open studio -&gt;
+            </ButtonLink>
+            <Button variant="outline" className="px-3.5 py-1.5 text-xs" disabled={busy} onClick={() => setMode('rename')}>
+              Rename
+            </Button>
+            <Button variant="outline" className="px-3.5 py-1.5 text-xs" disabled={busy} onClick={onDuplicate}>
+              Duplicate
+            </Button>
+            <Button variant="outline" className="px-3.5 py-1.5 text-xs" disabled={busy} onClick={() => setMode('delete')}>
+              Delete
+            </Button>
           </div>
           <PublishPanel
             project={project}

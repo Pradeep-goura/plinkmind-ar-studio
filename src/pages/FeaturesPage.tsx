@@ -10,31 +10,39 @@ const badgeMap = {
 
 export function FeaturesPage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h1 className="text-3xl font-semibold">Features</h1>
-        <p className="mt-2 max-w-2xl">
-          Current capabilities and roadmap for Plinkmind AR Studio. Features marked "In testing" are
-          implemented and awaiting broader real-phone checks before being called fully supported.
+        <p className="text-eyebrow">Capability matrix</p>
+        <h1 className="text-display-2 mt-2 text-white">
+          Platform <span className="font-accent text-gradient">Features</span>
+        </h1>
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#b2b0b7]">
+          Every studio tool, interaction primitive, and AR runtime built into Plinkmind AR Studio.
+          Items marked &ldquo;In testing&rdquo; are implemented and awaiting broader real-phone checks
+          before being marked fully supported.
         </p>
       </div>
 
       <Notice tone="warning" title="Device support varies by phone and browser">
-        AR works differently across iOS Safari and Android Chrome. Real-device test records are kept in
-        the project's device matrix.
+        AR works differently across iOS Safari and Android Chrome. Real-device test records are kept
+        in the project&apos;s device matrix.
       </Notice>
 
       <ul className="grid gap-4 sm:grid-cols-2">
         {features.map((feature) => {
           const badge = badgeMap[feature.status]
           return (
-            <li key={feature.title} className="rounded-card bg-brand-paper p-5">
+            <li key={feature.title} className="border-flash hover-glow rounded-2xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold">{feature.title}</h2>
+                <h2 className="text-lg font-medium text-white">{feature.title}</h2>
                 <StatusBadge tone={badge.tone} label={badge.label} />
               </div>
-              <p className="mt-2 text-sm">{feature.text}</p>
-              {feature.note && <p className="mt-2 text-sm text-neutral-700">{feature.note}</p>}
+              <p className="mt-2.5 text-sm leading-relaxed text-[#b2b0b7]">{feature.text}</p>
+              {feature.note && (
+                <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.08em] text-[#dd8bf6]">
+                  {feature.note}
+                </p>
+              )}
             </li>
           )
         })}

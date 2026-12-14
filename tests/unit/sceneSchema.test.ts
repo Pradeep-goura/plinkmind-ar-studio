@@ -41,6 +41,50 @@ describe('parseScene', () => {
     expect(parseScene({ ...base, targetAssetId: '11111111-1111-4111-8111-111111111111' }, 1).ok).toBe(true)
   })
 
+  it('accepts shapes, 3D text, animations, tap actions, variants, and lighting settings', () => {
+    const shape = {
+      id: '44444444-4444-4444-8444-444444444444',
+      type: 'shape',
+      geometry: 'torus',
+      name: 'Halo',
+      visible: true,
+      color: '#915cff',
+      metalness: 0.8,
+      roughness: 0.2,
+      opacity: 1,
+      position: [0, 0.5, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      animation: 'spin-y',
+      tapAction: 'toggle-spin',
+      variantGroup: 'Edition',
+      variantName: 'Violet',
+    }
+    const text = {
+      id: '55555555-5555-4555-8555-555555555555',
+      type: 'text',
+      name: 'Label',
+      visible: true,
+      content: 'Plinkmind AR',
+      color: '#f5f4f7',
+      fontSize: 48,
+      opacity: 1,
+      position: [0, 1, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    }
+    const base = sceneWith([shape, text]) as Record<string, unknown>
+    expect(
+      parseScene(
+        {
+          ...base,
+          settings: { ambientIntensity: 0.9, keyIntensity: 1.5, keyColor: '#dd8bf6', autoRotate: true },
+        },
+        1,
+      ).ok,
+    ).toBe(true)
+  })
+
   it('rejects an unknown object type', () => {
     expect(parseScene(sceneWith([{ ...model, type: 'unknown_widget' }]), 1).ok).toBe(false)
   })

@@ -2,29 +2,68 @@ import { describe, expect, it } from 'vitest'
 import { optimizeGlbTextures } from '../../src/features/assets/glbOptimizer'
 import {
   addImage,
+  addShape,
+  addText,
   addVideo,
   createEmptyScene,
   setMediaSettings,
+  setSceneSettings,
+  setShapeSettings,
   setTargetAssetId,
+  setVisualBehavior,
 } from '../../src/features/editor/sceneOps'
+import { SCENE_TEMPLATES, buildSceneFromTemplate } from '../../src/features/editor/sceneTemplates'
 import { buildViewData } from '../../src/features/publishing/viewData'
 
-describe('sceneOps media and target operations', () => {
-  it('adds image and video objects and updates media settings', () => {
+describe('sceneOps media, shapes, text, behavior, and targets', () => {
+  it('adds image, video, shape, and text objects and updates settings cleanly', () => {
     let scene = createEmptyScene()
     scene = addImage(scene, { id: 'img-1', originalName: 'poster.png' }, 'obj-img')
     scene = addVideo(scene, { id: 'vid-1', originalName: 'demo.mp4' }, 'obj-vid')
+    scene = addShape(scene, 'torus', 'obj-shape')
+    scene = addText(scene, 'Hello WebAR', 'obj-text')
     scene = setMediaSettings(scene, 'obj-img', { opacity: 0.6 })
     scene = setMediaSettings(scene, 'obj-vid', { opacity: 0.8, loop: false })
+    scene = setShapeSettings(scene, 'obj-shape', { color: '#e93eea', metalness: 0.9 })
+    scene = setVisualBehavior(scene, 'obj-shape', {
+      animation: 'spin-y',
+      tapAction: 'toggle-spin',
+      variantGroup: 'Edition',
+      variantName: 'Fuchsia',
+    })
+    scene = setSceneSettings(scene, { autoRotate: true, loadingTitle: 'Preparing Stage' })
     scene = setTargetAssetId(scene, 'target-1')
 
-    expect(scene.objects).toHaveLength(2)
+    expect(scene.objects).toHaveLength(4)
     expect(scene.objects[0]).toMatchObject({ id: 'obj-img', type: 'image', opacity: 0.6 })
     expect(scene.objects[1]).toMatchObject({ id: 'obj-vid', type: 'video', opacity: 0.8, loop: false })
+    expect(scene.objects[2]).toMatchObject({
+      id: 'obj-shape',
+      type: 'shape',
+      color: '#e93eea',
+      animation: 'spin-y',
+      tapAction: 'toggle-spin',
+      variantGroup: 'Edition',
+    })
+    expect(scene.objects[3]).toMatchObject({ id: 'obj-text', type: 'text', content: 'Hello WebAR' })
+    expect(scene.settings).toMatchObject({ autoRotate: true, loadingTitle: 'Preparing Stage' })
     expect(scene.targetAssetId).toBe('target-1')
 
     scene = setTargetAssetId(scene, undefined)
     expect(scene.targetAssetId).toBeUndefined()
+  })
+
+  it('builds valid scenes from every starter template without missing assets', () => {
+    let seq = 0
+    for (const template of SCENE_TEMPLATES) {
+      const built = buildSceneFromTemplate(template.id, () => {
+        seq += 1
+        return `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`
+      })
+      const view = buildViewData(built, new Map(), new Set())
+      expect(view.missing.size).toBe(0)
+      if (template.id !== 'blank') expect(view.visuals.length).toBeGreaterThan(0)
+    }
   })
 })
 

@@ -1,10 +1,16 @@
-import { MAX_OBJECTS, isVisualObject } from './sceneSchema'
+import { DEFAULT_SCENE_SETTINGS, MAX_OBJECTS, isVisualObject } from './sceneSchema'
 import type {
+  AnimationType,
   AudioObject,
   ImageObject,
   ModelObject,
   Scene,
   SceneObject,
+  SceneSettings,
+  ShapeGeometry,
+  ShapeObject,
+  TapAction,
+  TextObject,
   VideoObject,
   VisualObject,
 } from './sceneSchema'
@@ -68,6 +74,65 @@ export function addVideo(scene: Scene, asset: AssetRef, id: string): Scene {
   return { ...scene, objects: [...scene.objects, object] }
 }
 
+const shapeLabels: Record<ShapeGeometry, string> = {
+  box: 'Box',
+  sphere: 'Sphere',
+  cylinder: 'Cylinder',
+  torus: 'Torus Ring',
+  plane: 'Display Plane',
+}
+
+export function addShape(
+  scene: Scene,
+  geometry: ShapeGeometry,
+  id: string,
+  overrides: Partial<Omit<ShapeObject, 'id' | 'type' | 'geometry'>> = {},
+): Scene {
+  if (scene.objects.length >= MAX_OBJECTS) return scene
+  const object: ShapeObject = {
+    id,
+    type: 'shape',
+    geometry,
+    name: overrides.name ?? shapeLabels[geometry],
+    visible: overrides.visible ?? true,
+    color: overrides.color ?? '#915cff',
+    metalness: overrides.metalness ?? 0.35,
+    roughness: overrides.roughness ?? 0.35,
+    opacity: overrides.opacity ?? 1,
+    position: overrides.position ?? [0, 0.35, 0],
+    rotation: overrides.rotation ?? [0, 0, 0],
+    scale: overrides.scale ?? [1, 1, 1],
+    ...overrides,
+  }
+  return { ...scene, objects: [...scene.objects, object] }
+}
+
+export function addText(
+  scene: Scene,
+  content: string,
+  id: string,
+  overrides: Partial<Omit<TextObject, 'id' | 'type' | 'content'>> = {},
+): Scene {
+  if (scene.objects.length >= MAX_OBJECTS) return scene
+  const trimmed = content.trim().slice(0, 200) || 'Plinkmind AR'
+  const object: TextObject = {
+    id,
+    type: 'text',
+    content: trimmed,
+    name: overrides.name ?? trimmed.slice(0, 40),
+    visible: overrides.visible ?? true,
+    color: overrides.color ?? '#f5f4f7',
+    backgroundColor: overrides.backgroundColor,
+    fontSize: overrides.fontSize ?? 48,
+    opacity: overrides.opacity ?? 1,
+    position: overrides.position ?? [0, 1.0, 0],
+    rotation: overrides.rotation ?? [0, 0, 0],
+    scale: overrides.scale ?? [1, 1, 1],
+    ...overrides,
+  }
+  return { ...scene, objects: [...scene.objects, object] }
+}
+
 export function addAudio(scene: Scene, asset: AssetRef, id: string): Scene {
   if (scene.objects.length >= MAX_OBJECTS) return scene
   const object: AudioObject = {
@@ -89,6 +154,17 @@ export function setTargetAssetId(scene: Scene, targetAssetId: string | undefined
     return rest
   }
   return { ...scene, targetAssetId }
+}
+
+export function setSceneSettings(scene: Scene, patch: Partial<SceneSettings>): Scene {
+  return {
+    ...scene,
+    settings: {
+      ...DEFAULT_SCENE_SETTINGS,
+      ...scene.settings,
+      ...patch,
+    },
+  }
 }
 
 export function findObject(scene: Scene, id: string): SceneObject | undefined {
@@ -121,8 +197,8 @@ export function setMediaSettings(
   settings: { opacity?: number; loop?: boolean },
 ): Scene {
   return mapObject(scene, id, (object) => {
-    if (object.type === 'image' && settings.opacity !== undefined) {
-      return { ...object, opacity: settings.opacity }
+    if (object.type === 'image' || object.type === 'shape' || object.type === 'text') {
+      return settings.opacity !== undefined ? { ...object, opacity: settings.opacity } : object
     }
     if (object.type === 'video') {
       return {
@@ -133,6 +209,38 @@ export function setMediaSettings(
     }
     return object
   })
+}
+
+export function setShapeSettings(
+  scene: Scene,
+  id: string,
+  settings: Partial<Pick<ShapeObject, 'geometry' | 'color' | 'metalness' | 'roughness' | 'opacity'>>,
+): Scene {
+  return mapObject(scene, id, (object) => (object.type === 'shape' ? { ...object, ...settings } : object))
+}
+
+export function setTextSettings(
+  scene: Scene,
+  id: string,
+  settings: Partial<Pick<TextObject, 'content' | 'color' | 'backgroundColor' | 'fontSize' | 'opacity'>>,
+): Scene {
+  return mapObject(scene, id, (object) => (object.type === 'text' ? { ...object, ...settings } : object))
+}
+
+export function setVisualBehavior(
+  scene: Scene,
+  id: string,
+  behavior: {
+    animation?: AnimationType
+    animationSpeed?: number
+    tapAction?: TapAction
+    tapUrl?: string
+    tapAudioId?: string
+    variantGroup?: string
+    variantName?: string
+  },
+): Scene {
+  return mapObject(scene, id, (object) => (isVisualObject(object) ? { ...object, ...behavior } : object))
 }
 
 export function setAudioSettings(

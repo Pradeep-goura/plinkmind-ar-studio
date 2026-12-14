@@ -7,6 +7,9 @@ import { firstError, projectNameSchema } from '../../lib/validation/forms'
 import type { Project, ProjectStatus, TrackingMode } from '../../types/project'
 import { listAssets } from '../assets/assetsApi'
 import { useAuth } from '../auth/useAuth'
+import { buildSceneFromTemplate } from '../editor/sceneTemplates'
+import type { SceneTemplateId } from '../editor/sceneTemplates'
+import { seedProjectScene } from '../editor/scenesApi'
 import { listPublishInfo, publishProject, unpublishProject } from '../publishing/publishApi'
 import type { PublishInfo } from '../publishing/publishApi'
 import { CreateProjectModal } from './CreateProjectModal'
@@ -101,7 +104,7 @@ export function ProjectManager() {
     }
   }
 
-  function handleCreate(rawName: string, mode: TrackingMode) {
+  function handleCreate(rawName: string, mode: TrackingMode, templateId: SceneTemplateId) {
     if (state.status !== 'ready') return
     const workspaceId = state.workspaceId
     const parsed = projectNameSchema.safeParse(rawName)
@@ -113,6 +116,8 @@ export function ProjectManager() {
 
     void runAction(async () => {
       const project = await createProject(workspaceId, name, mode)
+      const starterScene = buildSceneFromTemplate(templateId, () => crypto.randomUUID())
+      await seedProjectScene(project.id, starterScene)
       changeProjects((list) => [project, ...list])
       setCreateOpen(false)
       return `Created "${project.name}".`
@@ -225,10 +230,13 @@ export function ProjectManager() {
     <div className="space-y-6">
       <OnboardingChecklist steps={steps} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-card bg-brand-paper p-5">
+      <div className="border-flash flex flex-wrap items-center justify-between gap-4 rounded-[1.5rem] p-6">
         <div>
-          <h2 className="text-lg font-semibold">Projects</h2>
-          <p className="text-sm text-neutral-700">Create SLAM, QR code, Photo, 360°, or Face Tracking AR experiences.</p>
+          <p className="text-eyebrow">Active projects</p>
+          <h2 className="mt-1 text-xl font-medium text-white">Your AR Studio projects</h2>
+          <p className="mt-1 text-sm text-[#b2b0b7]">
+            Create SLAM, QR code, Photo, 360°, Face Tracking, and 3D Configurator experiences.
+          </p>
         </div>
         <Button type="button" onClick={() => setCreateOpen(true)}>+ Create a new project</Button>
       </div>
@@ -244,7 +252,7 @@ export function ProjectManager() {
 
       <div className="flex flex-wrap gap-3">
         <div className="min-w-[200px] flex-1">
-          <label htmlFor="project-search" className="mb-1 block text-sm font-medium">
+          <label htmlFor="project-search" className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-[#b2b0b7]">
             Search projects
           </label>
           <input
@@ -252,18 +260,19 @@ export function ProjectManager() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="w-full rounded-md border border-neutral-500 bg-brand-paper px-3 py-2"
+            placeholder="Filter by title..."
+            className="w-full rounded-xl border border-white/15 bg-[#0d0b12] px-3.5 py-2 text-sm text-white placeholder:text-[#6f6d78]"
           />
         </div>
         <div>
-          <label htmlFor="project-status" className="mb-1 block text-sm font-medium">
+          <label htmlFor="project-status" className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-[#b2b0b7]">
             Status
           </label>
           <select
             id="project-status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as 'all' | ProjectStatus)}
-            className="rounded-md border border-neutral-500 bg-brand-paper px-3 py-2"
+            className="rounded-xl border border-white/15 bg-[#0d0b12] px-3.5 py-2 text-sm text-white"
           >
             <option value="all">All</option>
             <option value="draft">Draft</option>
@@ -273,11 +282,13 @@ export function ProjectManager() {
       </div>
 
       {state.projects.length === 0 ? (
-        <p className="rounded-md bg-brand-paper p-6 text-center">
-          You have no projects yet. Create your first one above.
+        <p className="border-flash rounded-2xl p-8 text-center text-sm text-[#b2b0b7]">
+          You have no projects yet. Create your first experience above.
         </p>
       ) : visibleProjects.length === 0 ? (
-        <p className="rounded-md bg-brand-paper p-6 text-center">No projects match your search.</p>
+        <p className="border-flash rounded-2xl p-8 text-center text-sm text-[#b2b0b7]">
+          No projects match your search.
+        </p>
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2">
           {visibleProjects.map((project) => (

@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PlinkmindMark } from '../components/layout/PlinkmindMark'
 import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
@@ -15,7 +15,6 @@ import { recordExperienceEvent } from '../features/publishing/publicApi'
 import { usePublicExperience } from '../features/publishing/usePublicExperience'
 import type { PublicExperienceState } from '../features/publishing/usePublicExperience'
 
-// Heavy 3D and AR players are lazy-loaded so the main page stays lightweight.
 const PublicStage = lazy(() => import('../features/publishing/PublicStage'))
 const ArLauncher = lazy(() => import('../features/publishing/ArLauncher'))
 const ImageArPlayer = lazy(() => import('../features/ar/ImageArPlayer'))
@@ -26,44 +25,75 @@ const HEAVY_MODEL_BYTES = 15 * 1024 * 1024
 
 type ReadyState = Extract<PublicExperienceState, { status: 'ready' }>
 
-function Frame({ children }: { children: ReactNode }) {
+function Frame({ embed, children }: { embed?: boolean; children: ReactNode }) {
+  if (embed) {
+    return <main className="mx-auto max-w-5xl space-y-3 p-3">{children}</main>
+  }
   return (
     <div className="min-h-screen">
-      <header className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-4">
-        <PlinkmindMark />
-        <span className="text-xl font-light tracking-tight">Plinkmind</span>
+      <header className="nav-scrim sticky top-0 z-20 border-b border-white/10">
+        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3.5">
+          <Link to="/" className="flex items-center gap-3">
+            <PlinkmindMark size={28} />
+            <span className="font-display text-lg font-light tracking-tight text-white">Plinkmind</span>
+          </Link>
+          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#dd8bf6]">WebAR</span>
+        </div>
       </header>
-      <main className="mx-auto max-w-4xl space-y-4 px-4 pb-12">{children}</main>
+      <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 pb-14">{children}</main>
     </div>
   )
 }
 
-function NotAvailable() {
+function NotAvailable({ embed }: { embed?: boolean }) {
   return (
-    <Frame>
-      <h1 className="text-2xl font-semibold">This experience is not available</h1>
-      <p>The link may be wrong, or the creator has unpublished it.</p>
+    <Frame embed={embed}>
+      <div className="border-flash rounded-[1.5rem] p-8">
+        <h1 className="text-2xl font-medium text-white">This experience is not available</h1>
+        <p className="mt-2 text-sm text-[#b2b0b7]">The link may be wrong, or the creator has unpublished it.</p>
+      </div>
     </Frame>
   )
 }
 
-function ExperienceView({ ready }: { ready: ReadyState }) {
+function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean }) {
   const { experience, urls, view } = ready
   const [mode, setMode] = useState<'stage' | 'ar'>('stage')
+  const triggerAudioRef = useRef<HTMLAudioElement | null>(null)
 
   useEffect(() => {
     recordExperienceEvent(experience.slug, 'view')
+    return () => {
+      triggerAudioRef.current?.pause()
+      triggerAudioRef.current = null
+    }
   }, [experience.slug])
+
+  const handlePlayAudio = useCallback(
+    (audioId?: string) => {
+      const target =
+        (audioId ? view.audioItems.find((a) => a.id === audioId) : view.audioItems[0]) ??
+        view.audioItems[0]
+      if (!target) return
+      triggerAudioRef.current?.pause()
+      const audio = new Audio(target.url)
+      audio.volume = target.volume
+      audio.loop = target.loop
+      triggerAudioRef.current = audio
+      void audio.play().catch(() => undefined)
+    },
+    [view.audioItems],
+  )
 
   const totalModelBytes = experience.assets
     .filter((asset) => asset.kind === 'model')
     .reduce((sum, asset) => sum + asset.sizeBytes, 0)
   const heavy = totalModelBytes > HEAVY_MODEL_BYTES
-  // Large models are not downloaded until the visitor asks, so a weak phone cannot crash on arrival.
   const [stageStarted, setStageStarted] = useState(!heavy)
   const inApp = detectInAppBrowser(navigator.userAgent)
   const experienceUrl = buildExperienceUrl(window.location.origin, experience.slug)
   const hasVisibleVisual = view.visuals.some((item) => item.visible)
+  const loadingTitle = experience.scene.settings?.loadingTitle || 'Loading 3D view...'
 
   function downloadQrCard() {
     const canvas = drawQrCardCanvas(experienceUrl, experience.slug, experience.title)
@@ -74,25 +104,25 @@ function ExperienceView({ ready }: { ready: ReadyState }) {
   }
 
   return (
-    <Frame>
-      <div>
-        <h1 className="break-words text-2xl font-semibold">{experience.title}</h1>
-        <p className="text-sm text-neutral-700">
-          {TRACKING_MODE_LABELS[experience.trackingMode]} · version {experience.version}
-        </p>
-      </div>
+    <Frame embed={embed}>
+      {!embed && (
+        <div>
+          <p className="text-eyebrow">{TRACKING_MODE_LABELS[experience.trackingMode]}</p>
+          <h1 className="mt-1 break-words text-2xl font-medium text-white md:text-3xl">{experience.title}</h1>
+          <p className="mt-1 font-mono text-xs text-[#b2b0b7]">Version {experience.version}</p>
+        </div>
+      )}
 
       {inApp && (
         <Notice tone="warning" title={`You opened this inside ${inApp}`}>
-          AR, camera, and sound often do not work in a browser inside another app. Open this page
-          in Safari (iPhone) or Chrome (Android) from the app's menu.
+          AR, camera, and sound often do not work inside an in-app browser. Open this link in
+          Safari (iPhone) or Chrome (Android).
         </Notice>
       )}
 
       {heavy && (
-        <Notice tone="warning" title="This experience has large models">
-          The models are {formatBytes(totalModelBytes)} in total. They can be slow, or fail, on older
-          phones.
+        <Notice tone="warning" title="Large 3D models detected">
+          The models are {formatBytes(totalModelBytes)} total and may load slowly on older phones.
         </Notice>
       )}
 
@@ -102,48 +132,62 @@ function ExperienceView({ ready }: { ready: ReadyState }) {
 
       {mode === 'stage' ? (
         stageStarted ? (
-          <Suspense fallback={<p role="status">Loading the 3D view...</p>}>
-            <PublicStage models={view.visuals} urls={urls} missing={view.missing} />
+          <Suspense
+            fallback={
+              <p role="status" className="border-flash rounded-2xl p-6 text-sm text-[#dd8bf6]">
+                {loadingTitle}
+              </p>
+            }
+          >
+            <PublicStage
+              models={view.visuals}
+              urls={urls}
+              missing={view.missing}
+              settings={experience.scene.settings}
+              onPlayAudio={handlePlayAudio}
+              compact={embed}
+            />
           </Suspense>
         ) : (
-          <div className="grid min-h-[200px] place-items-center rounded-card bg-brand-paper p-6 text-center">
+          <div className="border-flash grid min-h-[220px] place-items-center rounded-[1.5rem] p-6 text-center">
             <div>
-              <p className="mb-3 text-sm">The 3D view is a large download, so it loads only when you ask.</p>
-              <Button onClick={() => setStageStarted(true)}>Load the 3D view</Button>
+              <p className="mb-4 text-sm text-[#b2b0b7]">
+                This 3D scene is {formatBytes(totalModelBytes)}. Tap below when ready to load.
+              </p>
+              <Button onClick={() => setStageStarted(true)}>Load 3D experience</Button>
             </div>
           </div>
         )
       ) : (
-        <section aria-labelledby="ar-heading" className="rounded-card bg-brand-paper p-4">
-          <h2 id="ar-heading" className="text-lg font-semibold">AR view</h2>
+        <section aria-labelledby="ar-heading" className="border-flash rounded-[1.5rem] p-5">
+          <h2 id="ar-heading" className="text-lg font-medium text-white">AR view</h2>
           {view.arModel && (
             <>
-              <p className="mb-3 mt-1 text-sm">
-                Place "{view.arModel.name}" on a floor or table with your phone camera.
+              <p className="mb-3 mt-1 text-sm text-[#b2b0b7]">
+                Place &ldquo;{view.arModel.name}&rdquo; on a floor or table with your phone camera.
               </p>
-              <Suspense fallback={<p role="status">Preparing AR...</p>}>
+              <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Preparing AR...</p>}>
                 <ArLauncher src={view.arModel.url} alt={view.arModel.name} />
               </Suspense>
             </>
           )}
-          <div className="mt-3">
-            <Button variant="outline" onClick={() => setMode('stage')}>Back to the 3D view</Button>
+          <div className="mt-4">
+            <Button variant="outline" onClick={() => setMode('stage')}>Back to 3D view</Button>
           </div>
         </section>
       )}
 
-      <AudioControls items={view.audioItems} />
+      {!embed && <AudioControls items={view.audioItems} />}
 
-      {experience.trackingMode === 'surface' && mode === 'stage' && (
-        <section aria-labelledby="ar-card-heading" className="rounded-card bg-brand-paper p-4">
-          <h2 id="ar-card-heading" className="text-lg font-semibold">View in AR</h2>
+      {!embed && experience.trackingMode === 'surface' && mode === 'stage' && (
+        <section aria-labelledby="ar-card-heading" className="border-flash rounded-[1.5rem] p-5">
+          <h2 id="ar-card-heading" className="text-lg font-medium text-white">Launch Surface AR</h2>
           {view.arModel ? (
             <div className="mt-2 space-y-3">
-              <p className="text-sm">
-                Opening the AR view replaces the 3D view above, so your phone only keeps one copy of
-                the model in memory.
+              <p className="text-sm text-[#b2b0b7]">
+                Place this experience in your space via Scene Viewer / Quick Look or WebXR whole-scene mode.
               </p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-3">
                 <Button
                   onClick={() => {
                     recordExperienceEvent(experience.slug, 'ar_start')
@@ -154,35 +198,34 @@ function ExperienceView({ ready }: { ready: ReadyState }) {
                 </Button>
                 <Link
                   to={`/lab/ar/${experience.slug}`}
-                  className="inline-flex items-center rounded-md border border-neutral-500 px-4 py-2 text-sm font-medium hover:bg-black/5"
+                  className="btn-ice inline-flex items-center px-5 py-2.5 text-sm font-medium"
                 >
                   Open WebXR full-scene AR
                 </Link>
               </div>
-              <p className="text-xs text-neutral-700">
-                Use WebXR full-scene AR on Android Chrome to place multiple models, images, and videos
-                with editor transforms and pinch/rotate gestures. Use Quick Look on iPhone.
+              <p className="text-xs text-[#8f8c97]">
+                WebXR full-scene AR preserves multi-object scenes, shapes, 3D text, animations, and pinch/rotate gestures on Android Chrome.
               </p>
             </div>
           ) : hasVisibleVisual ? (
-            <div className="mt-2 space-y-2">
-              <p className="text-sm">Place your scene (images/videos) on a real surface in WebXR:</p>
+            <div className="mt-2 space-y-3">
+              <p className="text-sm text-[#b2b0b7]">Place your scene in WebXR surface AR:</p>
               <Link
                 to={`/lab/ar/${experience.slug}`}
-                className="inline-flex items-center rounded-md bg-brand-ink px-4 py-2 text-sm font-medium text-brand-paper"
+                className="btn-flash inline-flex items-center px-5 py-2.5 text-sm font-medium"
               >
                 Open WebXR full-scene AR
               </Link>
             </div>
           ) : (
-            <p className="mt-1 text-sm">This experience has no visible 3D object to show in AR.</p>
+            <p className="mt-1 text-sm text-[#b2b0b7]">This experience has no visible 3D object to show in AR.</p>
           )}
         </section>
       )}
 
-      {(experience.trackingMode === 'image' || experience.trackingMode === 'qr') && hasVisibleVisual && (
-        <section aria-labelledby="ar-tracker-heading" className="space-y-3 rounded-card bg-brand-paper p-4">
-          <h2 id="ar-tracker-heading" className="text-lg font-semibold">
+      {!embed && (experience.trackingMode === 'image' || experience.trackingMode === 'qr') && hasVisibleVisual && (
+        <section aria-labelledby="ar-tracker-heading" className="border-flash space-y-3 rounded-[1.5rem] p-5">
+          <h2 id="ar-tracker-heading" className="text-lg font-medium text-white">
             {experience.trackingMode === 'qr' ? 'QR code recognition AR' : 'Photo recognition AR'}
           </h2>
           {experience.trackingMode === 'image' && view.targetImageUrl && (
@@ -190,22 +233,22 @@ function ExperienceView({ ready }: { ready: ReadyState }) {
               <img
                 src={view.targetImageUrl}
                 alt="Target image"
-                className="h-24 w-24 rounded-md border border-neutral-300 object-cover"
+                className="h-24 w-24 rounded-xl border border-white/15 object-cover"
               />
-              <p className="max-w-md text-sm text-neutral-700">
+              <p className="max-w-md text-sm text-[#b2b0b7]">
                 Point your camera at this picture after starting AR.
               </p>
             </div>
           )}
           {experience.trackingMode === 'qr' && (
             <div className="flex flex-wrap items-center gap-3">
-              <p className="text-sm text-neutral-700">
+              <p className="text-sm text-[#b2b0b7]">
                 Point your camera at the printed AR QR Card for this experience.
               </p>
               <Button variant="outline" onClick={downloadQrCard}>Download AR QR Card</Button>
             </div>
           )}
-          <Suspense fallback={<p role="status">Loading AR tracker...</p>}>
+          <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Loading AR tracker...</p>}>
             <ImageArPlayer
               mode={experience.trackingMode}
               slug={experience.slug}
@@ -221,13 +264,13 @@ function ExperienceView({ ready }: { ready: ReadyState }) {
         </section>
       )}
 
-      {experience.trackingMode === 'ar360' && hasVisibleVisual && (
-        <section aria-labelledby="ar-360-heading" className="space-y-3 rounded-card bg-brand-paper p-4">
-          <h2 id="ar-360-heading" className="text-lg font-semibold">AR 360°</h2>
-          <p className="text-sm text-neutral-700">
-            Explore the scene all around you using your phone motion sensors or by dragging.
+      {!embed && experience.trackingMode === 'ar360' && hasVisibleVisual && (
+        <section aria-labelledby="ar-360-heading" className="border-flash space-y-3 rounded-[1.5rem] p-5">
+          <h2 id="ar-360-heading" className="text-lg font-medium text-white">AR 360°</h2>
+          <p className="text-sm text-[#b2b0b7]">
+            Explore the scene all around you using phone motion sensors or drag-to-look.
           </p>
-          <Suspense fallback={<p role="status">Loading 360° player...</p>}>
+          <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Loading 360° player...</p>}>
             <Ar360Player
               visuals={view.visuals}
               urls={urls}
@@ -237,13 +280,13 @@ function ExperienceView({ ready }: { ready: ReadyState }) {
         </section>
       )}
 
-      {experience.trackingMode === 'face' && hasVisibleVisual && (
-        <section aria-labelledby="ar-face-heading" className="space-y-3 rounded-card bg-brand-paper p-4">
-          <h2 id="ar-face-heading" className="text-lg font-semibold">Face Tracking AR</h2>
-          <p className="text-sm text-neutral-700">
+      {!embed && experience.trackingMode === 'face' && hasVisibleVisual && (
+        <section aria-labelledby="ar-face-heading" className="border-flash space-y-3 rounded-[1.5rem] p-5">
+          <h2 id="ar-face-heading" className="text-lg font-medium text-white">Face Tracking AR</h2>
+          <p className="text-sm text-[#b2b0b7]">
             Uses your selfie camera to anchor this scene to your face.
           </p>
-          <Suspense fallback={<p role="status">Loading Face AR...</p>}>
+          <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Loading Face AR...</p>}>
             <FaceArPlayer
               visuals={view.visuals}
               urls={urls}
@@ -254,33 +297,35 @@ function ExperienceView({ ready }: { ready: ReadyState }) {
         </section>
       )}
 
-      <DeviceCheck />
+      {!embed && <DeviceCheck />}
     </Frame>
   )
 }
 
 export function PublicExperiencePage() {
   const { slug } = useParams()
+  const [params] = useSearchParams()
+  const embed = params.get('embed') === '1'
   const valid = slug !== undefined && isValidSlug(slug)
   const state = usePublicExperience(valid ? slug : undefined)
 
-  if (!valid || state.status === 'not-found') return <NotAvailable />
+  if (!valid || state.status === 'not-found') return <NotAvailable embed={embed} />
 
   if (state.status === 'loading') {
     return (
-      <Frame>
-        <p role="status">Loading the experience...</p>
+      <Frame embed={embed}>
+        <p role="status" className="p-6 text-sm text-[#dd8bf6]">Loading experience...</p>
       </Frame>
     )
   }
 
   if (state.status === 'error') {
     return (
-      <Frame>
+      <Frame embed={embed}>
         <Notice tone="error" title="Could not open this experience">{state.message}</Notice>
       </Frame>
     )
   }
 
-  return <ExperienceView ready={state} />
+  return <ExperienceView ready={state} embed={embed} />
 }

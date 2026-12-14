@@ -4,6 +4,7 @@ import { Controller } from 'mind-ar/dist/mindar-image.prod.js'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import type { VisualObject } from '../editor/sceneSchema'
+import { attachTapRaycaster, stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
 import { compileMindTarget, loadImageElement } from './mindTarget'
@@ -199,10 +200,19 @@ export default function ImageArPlayer({
       window.addEventListener('resize', resize)
       controller.dummyRun(video)
       controller.processVideo(video)
+      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group)
+      let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
+        const now = performance.now()
+        const delta = Math.min((now - lastTick) / 1000, 0.1)
+        lastTick = now
+        if (anchor.visible) stepSceneGroupMotion(built.group, now / 1000, delta)
         renderer?.render(scene, camera)
       })
-      cleanupRef.current = stopAll
+      cleanupRef.current = () => {
+        detachTap()
+        stopAll()
+      }
       onArStart?.()
       setStatus(mode === 'qr' ? 'Point the camera at the AR QR Card...' : 'Point the camera at the target photo...')
     } catch (caught) {
@@ -240,8 +250,8 @@ export default function ImageArPlayer({
       />
 
       {running && (
-        <div className="grid gap-3 rounded-card bg-white/80 p-3 sm:grid-cols-2">
-          <label className="block text-sm">
+        <div className="border-flash grid gap-3 rounded-2xl p-4 sm:grid-cols-2">
+          <label className="block text-sm text-[#f5f4f7]">
             Size ({scale.toFixed(2)}x)
             <input
               type="range"
@@ -250,10 +260,10 @@ export default function ImageArPlayer({
               step={0.05}
               value={scale}
               onChange={(event) => setScale(Number(event.target.value))}
-              className="mt-1 w-full"
+              className="mt-1.5 w-full accent-[#dd8bf6]"
             />
           </label>
-          <label className="block text-sm">
+          <label className="block text-sm text-[#f5f4f7]">
             Rotate ({yaw}°)
             <input
               type="range"
@@ -262,7 +272,7 @@ export default function ImageArPlayer({
               step={5}
               value={yaw}
               onChange={(event) => setYaw(Number(event.target.value))}
-              className="mt-1 w-full"
+              className="mt-1.5 w-full accent-[#dd8bf6]"
             />
           </label>
         </div>

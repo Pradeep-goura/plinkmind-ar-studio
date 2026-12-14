@@ -64,7 +64,7 @@ export default function HeroStage({ models, urls, missing }: HeroStageProps) {
       ref={containerRef}
       role="img"
       aria-label="Interactive 3D model. Drag to rotate."
-      className="h-[320px] w-full overflow-hidden rounded-card bg-brand-ink md:h-[400px]"
+      className="border-flash h-[320px] w-full overflow-hidden rounded-[1.5rem] bg-[#060508] md:h-[400px]"
     />
   )
 }

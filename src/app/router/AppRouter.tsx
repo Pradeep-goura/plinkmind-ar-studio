@@ -9,6 +9,7 @@ import { DiagnosticsPage } from '../../pages/DiagnosticsPage'
 import { EditorPage } from '../../pages/EditorPage'
 import { FeaturesPage } from '../../pages/FeaturesPage'
 import { ForgotPasswordPage } from '../../pages/ForgotPasswordPage'
+import { GuidePage } from '../../pages/GuidePage'
 import { HomePage } from '../../pages/HomePage'
 import { NotFoundPage } from '../../pages/NotFoundPage'
 import { PrivacyPage } from '../../pages/PrivacyPage'
@@ -61,6 +62,7 @@ export function AppRouter() {
           <Route path="/dashboard/assets" element={<AssetsPage />} />
           <Route path="/dashboard/team" element={<TeamPage />} />
           <Route path="/dashboard/settings" element={<SettingsPage />} />
+          <Route path="/dashboard/guide" element={<GuidePage />} />
         </Route>
       </Route>
     </Routes>

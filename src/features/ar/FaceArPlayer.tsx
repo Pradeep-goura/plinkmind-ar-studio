@@ -4,6 +4,7 @@ import { Controller } from 'mind-ar/dist/mindar-face.prod.js'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import type { VisualObject } from '../editor/sceneSchema'
+import { stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
 import { buildVisualSceneGroup } from './sceneGroup'
@@ -150,7 +151,12 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
       resize()
       window.addEventListener('resize', resize)
       controller.processVideo(video)
+      let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
+        const now = performance.now()
+        const delta = Math.min((now - lastTick) / 1000, 0.1)
+        lastTick = now
+        if (faceAnchor.visible) stepSceneGroupMotion(built.group, now / 1000, delta)
         renderer?.render(scene, camera)
       })
       cleanupRef.current = stopAll
