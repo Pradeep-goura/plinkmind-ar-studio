@@ -4,6 +4,8 @@ import { TransformControls } from 'three/addons/controls/TransformControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { isAssetObject } from '../sceneSchema'
 import type { SceneSettings, VisualObject } from '../sceneSchema'
+import { buildEditorGuideGroup } from './editorGuides'
+import type { EditorGuideSpec } from './editorGuides'
 import { stepGroupAnimation } from './sceneMotion'
 import { toSceneTransform } from './transformMath'
 import type { ModelTransform, Vec3 } from './transformMath'
@@ -71,8 +73,12 @@ export class ViewportEngine {
   private pointerStart: { x: number; y: number } | null = null
   private needsRender = true
   private hasVideo = false
+  private hasGuideVideo = false
   private animateObjects: boolean
   private lastTick = performance.now()
+  private guideGroup: THREE.Group | null = null
+  private guideKey = ''
+  private guideToken = 0
   private disposed = false
 
   constructor(container: HTMLElement, callbacks: EngineCallbacks, options: EngineOptions = {}) {
@@ -139,7 +145,7 @@ export class ViewportEngine {
           }
         }
       }
-      if (!this.needsRender && !moved && !this.hasVideo && !animated) return
+      if (!this.needsRender && !moved && !this.hasVideo && !this.hasGuideVideo && !animated) return
       this.needsRender = false
       this.renderer.render(this.scene, this.camera)
     })
@@ -184,6 +190,49 @@ export class ViewportEngine {
       this.orbit.autoRotate = settings.autoRotate
     }
     this.requestRender()
+  }
+
+  setInside360View(inside: boolean) {
+    if (inside) {
+      this.orbit.target.set(0, 0.2, -1)
+      this.camera.position.set(0, 0.2, 0.05)
+      this.orbit.update()
+      this.requestRender()
+    } else {
+      this.resetView()
+    }
+  }
+
+  setGuide(spec: EditorGuideSpec) {
+    const key = JSON.stringify(spec)
+    if (key === this.guideKey) return
+    this.guideKey = key
+    const token = ++this.guideToken
+    this.hasGuideVideo = spec.showGuide && spec.trackingMode === 'ar360' && spec.panoramaKind === 'video'
+
+    if (this.guideGroup) {
+      this.scene.remove(this.guideGroup)
+      disposeObject3D(this.guideGroup)
+      this.guideGroup = null
+    }
+    if (!spec.showGuide) {
+      this.requestRender()
+      return
+    }
+
+    void buildEditorGuideGroup(spec)
+      .then((group) => {
+        if (this.disposed || this.guideToken !== token) {
+          if (group) disposeObject3D(group)
+          return
+        }
+        if (group) {
+          this.guideGroup = group
+          this.scene.add(group)
+        }
+        this.requestRender()
+      })
+      .catch(() => undefined)
   }
 
   requestRender() {
@@ -438,6 +487,11 @@ export class ViewportEngine {
     this.transform.dispose()
     this.orbit.dispose()
     this.visualLoader.dispose()
+    if (this.guideGroup) {
+      this.scene.remove(this.guideGroup)
+      disposeObject3D(this.guideGroup)
+      this.guideGroup = null
+    }
     this.placeholderGeometry.dispose()
     this.pendingMaterial.dispose()
     this.errorMaterial.dispose()

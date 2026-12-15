@@ -33,7 +33,8 @@ export function usePublicExperience(slug: string | undefined): PublicExperienceS
         }
         const { urls, failed } = await createPublicAssetUrls(result.experience.assets)
         if (ignore) return
-        const view = buildViewData(result.experience.scene, urls, failed)
+        const kinds = new Map(result.experience.assets.map((a) => [a.id, a.kind]))
+        const view = buildViewData(result.experience.scene, urls, failed, kinds)
         setState({ status: 'ready', experience: result.experience, urls, view })
       } catch (error) {
         if (!ignore) setState({ status: 'error', message: errorMessage(error) })

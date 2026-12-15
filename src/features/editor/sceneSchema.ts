@@ -11,6 +11,24 @@ const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 export const animationTypeSchema = z.enum(['none', 'spin-y', 'float', 'pulse'])
 export const tapActionSchema = z.enum(['none', 'toggle-spin', 'toggle-visible', 'play-audio', 'open-url'])
 export const shapeGeometrySchema = z.enum(['box', 'sphere', 'cylinder', 'torus', 'plane'])
+export const anchorOrientationSchema = z.enum(['flat', 'upright'])
+export const slamPlacementSchema = z.enum(['floor', 'wall'])
+export const ar360BackgroundSchema = z.enum(['camera', 'virtual', 'panorama'])
+export const faceLandmarkSchema = z.enum(['nose', 'forehead', 'left-eye', 'right-eye', 'chin', 'mouth'])
+
+export type FaceLandmark = z.infer<typeof faceLandmarkSchema>
+
+export const FACE_LANDMARKS: Record<
+  FaceLandmark,
+  { label: string; index: number; previewPos: [number, number, number] }
+> = {
+  nose: { label: 'Nose Bridge (168)', index: 168, previewPos: [0, 0.04, 0.14] },
+  forehead: { label: 'Forehead / Crown (10)', index: 10, previewPos: [0, 0.22, 0.09] },
+  'left-eye': { label: 'Left Eye / Temple (159)', index: 159, previewPos: [-0.08, 0.07, 0.12] },
+  'right-eye': { label: 'Right Eye / Temple (386)', index: 386, previewPos: [0.08, 0.07, 0.12] },
+  mouth: { label: 'Mouth / Lips (13)', index: 13, previewPos: [0, -0.09, 0.13] },
+  chin: { label: 'Chin / Jaw (152)', index: 152, previewPos: [0, -0.2, 0.1] },
+}
 
 const baseFields = {
   id: z.string().uuid(),
@@ -99,6 +117,16 @@ export const sceneSettingsSchema = z.object({
   keyColor: hexColor.default('#ffffff'),
   autoRotate: z.boolean().default(false),
   loadingTitle: z.string().trim().max(80).optional(),
+  qrCardFooter: z.string().trim().max(40).optional(),
+  qrAnchorOrientation: anchorOrientationSchema.optional(),
+  imageAnchorOrientation: anchorOrientationSchema.optional(),
+  slamPlacement: slamPlacementSchema.optional(),
+  allowViewerScale: z.boolean().optional(),
+  allowViewerRotate: z.boolean().optional(),
+  ar360BackgroundMode: ar360BackgroundSchema.optional(),
+  faceLandmark: faceLandmarkSchema.optional(),
+  faceOccluder: z.boolean().optional(),
+  faceMirror: z.boolean().optional(),
 })
 
 export const sceneObjectSchema = z.discriminatedUnion('type', [
@@ -114,6 +142,7 @@ export const sceneSchema = z
   .object({
     schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
     targetAssetId: z.string().uuid().optional(),
+    panoramaAssetId: z.string().uuid().optional(),
     settings: sceneSettingsSchema.optional(),
     objects: z.array(sceneObjectSchema).max(MAX_OBJECTS),
   })
@@ -134,6 +163,9 @@ export type VisualObject = ModelObject | ImageObject | VideoObject | ShapeObject
 export type AnimationType = z.infer<typeof animationTypeSchema>
 export type TapAction = z.infer<typeof tapActionSchema>
 export type ShapeGeometry = z.infer<typeof shapeGeometrySchema>
+export type AnchorOrientation = z.infer<typeof anchorOrientationSchema>
+export type SlamPlacement = z.infer<typeof slamPlacementSchema>
+export type Ar360BackgroundMode = z.infer<typeof ar360BackgroundSchema>
 
 export const DEFAULT_SCENE_SETTINGS: SceneSettings = {
   ambientIntensity: 0.85,
@@ -154,7 +186,6 @@ export function isAssetObject(
 
 export type ParseSceneResult = { ok: true; scene: Scene } | { ok: false; message: string }
 
-// The one place where saved scene data is checked and, in future, upgraded.
 export function parseScene(raw: unknown, schemaVersion: number): ParseSceneResult {
   if (schemaVersion > CURRENT_SCHEMA_VERSION) {
     return {

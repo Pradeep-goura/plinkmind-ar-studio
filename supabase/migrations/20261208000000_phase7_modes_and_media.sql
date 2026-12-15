@@ -135,6 +135,7 @@ declare
   v_asset public.assets;
   v_asset_id uuid;
   v_target_id uuid;
+  v_panorama_id uuid;
   v_asset_ids uuid[] := '{}';
   v_visible_visuals int := 0;
   v_slug text;
@@ -183,6 +184,21 @@ begin
       raise exception 'The selected target image was not found in this workspace';
     end if;
     v_asset_ids := array_append(v_asset_ids, v_target_id);
+  end if;
+
+  if v_project.tracking_mode = 'ar360' and coalesce(v_scene.data ->> 'panoramaAssetId', '') <> '' then
+    begin
+      v_panorama_id := (v_scene.data ->> 'panoramaAssetId')::uuid;
+    exception when others then
+      raise exception 'The 360° panorama asset reference is not valid';
+    end;
+    select * into v_asset
+    from public.assets
+    where id = v_panorama_id and workspace_id = v_project.workspace_id and kind in ('image', 'video');
+    if not found then
+      raise exception 'The selected 360° panorama asset was not found in this workspace';
+    end if;
+    v_asset_ids := array_append(v_asset_ids, v_panorama_id);
   end if;
 
   v_objects := v_scene.data -> 'objects';

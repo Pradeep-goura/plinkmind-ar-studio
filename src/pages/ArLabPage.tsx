@@ -44,9 +44,16 @@ type LoadState =
   | { status: 'error' }
   | { status: 'ready'; result: ArLoadResult }
 
-type ContentProps = { slug: string; title: string; urls: Map<string, string>; view: ViewData }
+type ContentProps = {
+  slug: string
+  title: string
+  urls: Map<string, string>
+  view: ViewData
+  allowScale: boolean
+  allowRotate: boolean
+}
 
-function ArLabContent({ slug, title, urls, view }: ContentProps) {
+function ArLabContent({ slug, title, urls, view, allowScale, allowRotate }: ContentProps) {
   const engineRef = useRef<ArSessionEngine | null>(null)
   const overlayRef = useRef<HTMLDivElement>(null)
   const [phase, setPhase] = useState<ArPhase>('idle')
@@ -113,11 +120,11 @@ function ArLabContent({ slug, title, urls, view }: ContentProps) {
 
     function onTouchMove(event: TouchEvent) {
       if ((event.target as HTMLElement | null)?.closest('[data-ar-controls="true"]')) return
-      if (event.touches.length === 1 && dragX !== null && engineRef.current) {
+      if (allowRotate && event.touches.length === 1 && dragX !== null && engineRef.current) {
         const dx = event.touches[0]!.clientX - dragX
         dragX = event.touches[0]!.clientX
         setYaw((prev) => engineRef.current?.setYaw(prev + dx * 0.5) ?? prev)
-      } else if (event.touches.length === 2 && startPinchDist && startPinchDist > 0 && engineRef.current) {
+      } else if (allowScale && event.touches.length === 2 && startPinchDist && startPinchDist > 0 && engineRef.current) {
         const ratio = pinchDist(event.touches) / startPinchDist
         setSize(engineRef.current.setUserScale(startScale * ratio))
       }
@@ -136,7 +143,7 @@ function ArLabContent({ slug, title, urls, view }: ContentProps) {
       overlay.removeEventListener('touchmove', onTouchMove)
       overlay.removeEventListener('touchend', onTouchEnd)
     }
-  }, [phase, size])
+  }, [phase, size, allowRotate, allowScale])
 
   async function handleStart() {
     const engine = engineRef.current
@@ -234,36 +241,40 @@ function ArLabContent({ slug, title, urls, view }: ContentProps) {
 
             {phase === 'placed' && (
               <>
-                <div>
-                  <label htmlFor="ar-size" className="block text-sm font-medium">
-                    Size: x{size.toFixed(2)}
-                  </label>
-                  <input
-                    id="ar-size"
-                    type="range"
-                    min={0.1}
-                    max={3}
-                    step={0.05}
-                    value={size}
-                    onChange={(event) => handleSize(Number(event.target.value))}
-                    className="w-full"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="ar-rotate" className="block text-sm font-medium">
-                    Rotate: {Math.round(yaw)} degrees
-                  </label>
-                  <input
-                    id="ar-rotate"
-                    type="range"
-                    min={0}
-                    max={360}
-                    step={5}
-                    value={yaw}
-                    onChange={(event) => handleYaw(Number(event.target.value))}
-                    className="w-full"
-                  />
-                </div>
+                {allowScale && (
+                  <div>
+                    <label htmlFor="ar-size" className="block text-sm font-medium">
+                      Size: x{size.toFixed(2)}
+                    </label>
+                    <input
+                      id="ar-size"
+                      type="range"
+                      min={0.1}
+                      max={3}
+                      step={0.05}
+                      value={size}
+                      onChange={(event) => handleSize(Number(event.target.value))}
+                      className="w-full accent-[#dd8bf6]"
+                    />
+                  </div>
+                )}
+                {allowRotate && (
+                  <div>
+                    <label htmlFor="ar-rotate" className="block text-sm font-medium">
+                      Rotate: {Math.round(yaw)} degrees
+                    </label>
+                    <input
+                      id="ar-rotate"
+                      type="range"
+                      min={0}
+                      max={360}
+                      step={5}
+                      value={yaw}
+                      onChange={(event) => handleYaw(Number(event.target.value))}
+                      className="w-full accent-[#dd8bf6]"
+                    />
+                  </div>
+                )}
               </>
             )}
 
@@ -330,6 +341,8 @@ export function ArLabPage() {
       title={state.experience.title}
       urls={state.urls}
       view={state.view}
+      allowScale={state.experience.scene.settings?.allowViewerScale !== false}
+      allowRotate={state.experience.scene.settings?.allowViewerRotate !== false}
     />
   )
 }

@@ -96,7 +96,8 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
   const loadingTitle = experience.scene.settings?.loadingTitle || 'Loading 3D view...'
 
   function downloadQrCard() {
-    const canvas = drawQrCardCanvas(experienceUrl, experience.slug, experience.title)
+    const label = experience.scene.settings?.qrCardFooter?.trim() || experience.title
+    const canvas = drawQrCardCanvas(experienceUrl, experience.slug, label)
     const link = document.createElement('a')
     link.href = canvas.toDataURL('image/png')
     link.download = `plinkmind-ar-card-${experience.slug}.png`
@@ -257,6 +258,8 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
               experienceUrl={experienceUrl}
               visuals={view.visuals}
               urls={urls}
+              settings={experience.scene.settings}
+              onPlayAudio={handlePlayAudio}
               onArStart={() => recordExperienceEvent(experience.slug, 'ar_start')}
               onTargetFound={() => recordExperienceEvent(experience.slug, 'target_found')}
             />
@@ -268,12 +271,16 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
         <section aria-labelledby="ar-360-heading" className="border-flash space-y-3 rounded-[1.5rem] p-5">
           <h2 id="ar-360-heading" className="text-lg font-medium text-white">AR 360°</h2>
           <p className="text-sm text-[#b2b0b7]">
-            Explore the scene all around you using phone motion sensors or drag-to-look.
+            Explore the scene all around you using phone motion sensors, a 360° dome, or drag-to-look.
           </p>
           <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Loading 360° player...</p>}>
             <Ar360Player
               visuals={view.visuals}
               urls={urls}
+              panoramaUrl={view.panoramaUrl}
+              panoramaKind={view.panoramaKind}
+              settings={experience.scene.settings}
+              onPlayAudio={handlePlayAudio}
               onArStart={() => recordExperienceEvent(experience.slug, 'ar_start')}
             />
           </Suspense>
@@ -290,6 +297,8 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
             <FaceArPlayer
               visuals={view.visuals}
               urls={urls}
+              settings={experience.scene.settings}
+              onPlayAudio={handlePlayAudio}
               onArStart={() => recordExperienceEvent(experience.slug, 'ar_start')}
               onTargetFound={() => recordExperienceEvent(experience.slug, 'target_found')}
             />

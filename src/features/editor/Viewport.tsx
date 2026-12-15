@@ -3,6 +3,7 @@ import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { isWebGLAvailable } from '../../lib/utils/webgl'
 import type { Asset } from '../../types/asset'
+import type { TrackingMode } from '../../types/project'
 import { createAssetUrl } from '../assets/assetsApi'
 import { isAssetObject, isVisualObject } from './sceneSchema'
 import type { Scene } from './sceneSchema'
@@ -13,6 +14,8 @@ import type { ModelTransform } from './viewport/transformMath'
 type ViewportProps = {
   scene: Scene
   assets: Asset[]
+  trackingMode?: TrackingMode
+  showGuide?: boolean
   selectedId: string | null
   mode: TransformMode
   playing: boolean
@@ -28,7 +31,18 @@ const modes: { value: TransformMode; label: string; key: string }[] = [
 ]
 
 export default function Viewport(props: ViewportProps) {
-  const { scene, assets, selectedId, mode, playing, onModeChange, onSelect, onTransformEnd } = props
+  const {
+    scene,
+    assets,
+    trackingMode = 'surface',
+    showGuide = true,
+    selectedId,
+    mode,
+    playing,
+    onModeChange,
+    onSelect,
+    onTransformEnd,
+  } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<ViewportEngine | null>(null)
   const requestedRef = useRef(new Set<string>())
@@ -36,6 +50,7 @@ export default function Viewport(props: ViewportProps) {
   const [urls, setUrls] = useState<Map<string, string>>(new Map())
   const [failed, setFailed] = useState<Set<string>>(new Set())
   const [snap, setSnap] = useState(false)
+  const [inside360, setInside360] = useState(false)
   const webglOk = useMemo(() => isWebGLAvailable(), [])
 
   const assetsById = useMemo(() => new Map(assets.map((asset) => [asset.id, asset])), [assets])
@@ -68,9 +83,15 @@ export default function Viewport(props: ViewportProps) {
   }, [webglOk])
 
   useEffect(() => {
+    const assetIds = new Set<string>()
     for (const object of visualObjects) {
-      if (!isAssetObject(object)) continue
-      const asset = assetsById.get(object.assetId)
+      if (isAssetObject(object)) assetIds.add(object.assetId)
+    }
+    if (scene.targetAssetId) assetIds.add(scene.targetAssetId)
+    if (scene.panoramaAssetId) assetIds.add(scene.panoramaAssetId)
+
+    for (const id of assetIds) {
+      const asset = assetsById.get(id)
       if (!asset || requestedRef.current.has(asset.id)) continue
       requestedRef.current.add(asset.id)
       createAssetUrl(asset.storagePath)
@@ -80,7 +101,7 @@ export default function Viewport(props: ViewportProps) {
           setFailed((previous) => new Set(previous).add(asset.id))
         })
     }
-  }, [visualObjects, assetsById])
+  }, [visualObjects, assetsById, scene.targetAssetId, scene.panoramaAssetId])
 
   useEffect(() => {
     engineRef.current?.syncObjects(visualObjects, urls, missing)
@@ -89,6 +110,22 @@ export default function Viewport(props: ViewportProps) {
   useEffect(() => {
     engineRef.current?.setLighting(scene.settings, false)
   }, [scene.settings])
+
+  useEffect(() => {
+    const panoAsset = scene.panoramaAssetId ? assetsById.get(scene.panoramaAssetId) : undefined
+    engineRef.current?.setGuide({
+      trackingMode,
+      showGuide,
+      qrFooter: scene.settings?.qrCardFooter,
+      qrOrientation: scene.settings?.qrAnchorOrientation,
+      imageOrientation: scene.settings?.imageAnchorOrientation,
+      targetImageUrl: scene.targetAssetId ? urls.get(scene.targetAssetId) : undefined,
+      panoramaUrl: scene.panoramaAssetId ? urls.get(scene.panoramaAssetId) : undefined,
+      panoramaKind: panoAsset?.kind === 'video' ? 'video' : 'image',
+      slamPlacement: scene.settings?.slamPlacement,
+      faceLandmark: scene.settings?.faceLandmark,
+    })
+  }, [trackingMode, showGuide, scene.settings, scene.targetAssetId, scene.panoramaAssetId, urls, assetsById])
 
   useEffect(() => {
     engineRef.current?.setAnimate(playing)
@@ -142,9 +179,29 @@ export default function Viewport(props: ViewportProps) {
         <Button variant="outline" className="px-3.5 py-1.5 text-xs" onClick={() => engineRef.current?.frame(selectedId)}>
           Frame
         </Button>
-        <Button variant="outline" className="px-3.5 py-1.5 text-xs" onClick={() => engineRef.current?.resetView()}>
+        <Button
+          variant="outline"
+          className="px-3.5 py-1.5 text-xs"
+          onClick={() => {
+            setInside360(false)
+            engineRef.current?.resetView()
+          }}
+        >
           Reset camera
         </Button>
+        {trackingMode === 'ar360' && (
+          <Button
+            variant={inside360 ? 'primary' : 'outline'}
+            className="px-3.5 py-1.5 text-xs"
+            onClick={() => {
+              const next = !inside360
+              setInside360(next)
+              engineRef.current?.setInside360View(next)
+            }}
+          >
+            {inside360 ? 'Orbit view' : 'Inside 360° view'}
+          </Button>
+        )}
       </div>
 
       {missing.size > 0 && (

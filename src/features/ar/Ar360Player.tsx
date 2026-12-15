@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
-import type { VisualObject } from '../editor/sceneSchema'
+import type { SceneSettings, VisualObject } from '../editor/sceneSchema'
+import { createPanoramaDome } from '../editor/viewport/editorGuides'
 import { attachTapRaycaster, stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
@@ -12,10 +13,22 @@ import { buildVisualSceneGroup } from './sceneGroup'
 type Ar360PlayerProps = {
   visuals: VisualObject[]
   urls: ReadonlyMap<string, string>
+  panoramaUrl?: string
+  panoramaKind?: 'image' | 'video'
+  settings?: SceneSettings
+  onPlayAudio?: (audioId?: string) => void
   onArStart?: () => void
 }
 
-export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerProps) {
+export default function Ar360Player({
+  visuals,
+  urls,
+  panoramaUrl,
+  panoramaKind,
+  settings,
+  onPlayAudio,
+  onArStart,
+}: Ar360PlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const cleanupRef = useRef<(() => void) | null>(null)
   const [running, setRunning] = useState(false)
@@ -28,7 +41,7 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
     }
   }, [])
 
-  async function start(withCamera: boolean) {
+  async function start(mode: 'camera' | 'virtual' | 'panorama') {
     const stage = stageRef.current
     if (!stage) return
     cleanupRef.current?.()
@@ -41,6 +54,7 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
     let look: OrientationLook | null = null
     let disposeScene: (() => void) | null = null
     let sceneGroup: THREE.Group | null = null
+    let dome: THREE.Mesh | null = null
 
     const stopAll = () => {
       window.removeEventListener('resize', resize)
@@ -48,6 +62,7 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
       look?.stop()
       cam?.stop()
       if (sceneGroup) disposeObject3D(sceneGroup)
+      if (dome) disposeObject3D(dome)
       disposeScene?.()
       renderer?.dispose()
       renderer?.domElement.remove()
@@ -58,7 +73,7 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
 
     try {
       await askMotionPermission().catch(() => undefined)
-      if (withCamera) {
+      if (mode === 'camera') {
         cam = await openCamera('environment')
         cam.video.style.zIndex = '1'
         stage.append(cam.video)
@@ -74,18 +89,22 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
       stage.append(renderer.domElement)
 
       const scene = new THREE.Scene()
-      if (!withCamera) scene.background = new THREE.Color(0x0b1020)
+      if (mode !== 'camera') scene.background = new THREE.Color(0x060508)
       const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 200)
       camera.position.set(0, 0, 0)
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 1.4))
-      const sun = new THREE.DirectionalLight(0xffffff, 1.8)
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, settings?.ambientIntensity ?? 1.2))
+      const sun = new THREE.DirectionalLight(settings?.keyColor ?? 0xffffff, settings?.keyIntensity ?? 1.8)
       sun.position.set(2, 4, 3)
       scene.add(sun)
+
+      if (mode === 'panorama' && panoramaUrl) {
+        dome = await createPanoramaDome(panoramaUrl, panoramaKind ?? 'image')
+        scene.add(dome)
+      }
 
       const built = await buildVisualSceneGroup(visuals, urls)
       disposeScene = built.dispose
       sceneGroup = built.group
-      // Place authored scene in front of the viewer (2.5m forward) if everything sits near origin.
       const box = new THREE.Box3().setFromObject(built.group)
       if (!box.isEmpty() && box.getCenter(new THREE.Vector3()).length() < 0.8) {
         built.group.position.z = -2.5
@@ -106,7 +125,7 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
 
       resize()
       window.addEventListener('resize', resize)
-      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group)
+      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, onPlayAudio)
       let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
         const now = performance.now()
@@ -131,8 +150,15 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
     <div className="space-y-3">
       {!running ? (
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void start(true)}>Start 360° with camera</Button>
-          <Button variant="outline" onClick={() => void start(false)}>Virtual 360° (no camera)</Button>
+          {panoramaUrl && (
+            <Button onClick={() => void start('panorama')}>Enter 360° Panorama Dome</Button>
+          )}
+          <Button variant={panoramaUrl ? 'outline' : 'primary'} onClick={() => void start('camera')}>
+            Start 360° with camera
+          </Button>
+          <Button variant="outline" onClick={() => void start('virtual')}>
+            Virtual 360° (no camera)
+          </Button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-3">
@@ -153,7 +179,7 @@ export default function Ar360Player({ visuals, urls, onArStart }: Ar360PlayerPro
 
       <div
         ref={stageRef}
-        className={`relative w-full overflow-hidden rounded-card bg-black ${running ? 'h-[65vh] min-h-[360px]' : 'hidden'}`}
+        className={`relative w-full overflow-hidden rounded-[1.5rem] bg-black ${running ? 'h-[65vh] min-h-[360px]' : 'hidden'}`}
       />
     </div>
   )

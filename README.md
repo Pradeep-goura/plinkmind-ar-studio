@@ -46,7 +46,7 @@ model in their room with AR.
 | Assets | Upload GLB, MP3, OGG, PNG, JPEG, WebP up to 50 MB with progress | ✅ | Magic-byte check, resumable upload |
 | Assets | Upload MP4/WebM video + warn & one-click resize for GLB textures over 2048 px | 🟡 | Code built; video upload in Supabase Storage/SQL requires `20261208000000_phase7_modes_and_media.sql` |
 | Assets | Preview, delete, storage used | ✅ | An asset used by a live experience cannot be deleted |
-| Editor | Scene with model, image, video, audio, 3D primitives, floating text, animations, tap triggers, variants & lighting | 🟡 | Authoring + direct publish built; requires updated `20261208000000_phase7_modes_and_media.sql` and real-phone testing |
+| Editor | Scene with model, image, video, audio, 3D primitives, text, triggers, variants & mode guides (`QR` card preview, `Photo` target plane + trackability score, `SLAM` reticle + gesture locks, `360°` panorama dome + inside view, `Face` head mannequin + landmark/occluder) | 🟡 | Authoring + direct publish built; requires updated `20261208000000_phase7_modes_and_media.sql` and real-phone testing |
 | Editor | 3D viewport with move/rotate/scale handles (W/E/R), snap, frame | ✅ | |
 | Editor | Undo/redo, autosave, conflict warning, keyboard shortcuts | ✅ | |
 | Publishing | Immutable published versions, stable link, unpublish, republish | ✅ | Editing a draft never changes a live version |
@@ -58,7 +58,7 @@ model in their room with AR.
 | Diagnostics | `/diag`: device and network report | ✅ | Seen on a computer; not yet run on the failing phones |
 | AR lab | `/lab/ar/:slug`: whole-scene WebXR player with size/rotate sliders + pinch/drag | 🧪 | Pinch/drag + media/primitives/animation support added; not confirmed on a real phone yet |
 | Deploy | Cloudflare Workers static assets, auto-build from GitHub `main` | ✅ | CSP headers added in `public/_headers` |
-| Tests | 126 unit tests (`vitest run`, 18 files) | ✅ | Automated tests use no real phone |
+| Tests | 130 unit tests (`vitest run`, 19 files) | ✅ | Automated tests use no real phone |
 | Security | Row Level Security on every table, SQL isolation tests | ✅ | Tests passed for projects, assets, scenes and publishing |
 
 Not available on iPhone: WebXR AR. Sources disagree, and the newest ones say iPhone Safari does

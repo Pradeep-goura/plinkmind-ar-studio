@@ -3,22 +3,30 @@ import * as THREE from 'three'
 import { Controller } from 'mind-ar/dist/mindar-face.prod.js'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
-import type { VisualObject } from '../editor/sceneSchema'
-import { stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
+import { FACE_LANDMARKS } from '../editor/sceneSchema'
+import type { SceneSettings, VisualObject } from '../editor/sceneSchema'
+import { attachTapRaycaster, stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
 import { buildVisualSceneGroup } from './sceneGroup'
 
-const NOSE_BRIDGE = 168
-
 type FaceArPlayerProps = {
   visuals: VisualObject[]
   urls: ReadonlyMap<string, string>
+  settings?: SceneSettings
+  onPlayAudio?: (audioId?: string) => void
   onArStart?: () => void
   onTargetFound?: () => void
 }
 
-export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }: FaceArPlayerProps) {
+export default function FaceArPlayer({
+  visuals,
+  urls,
+  settings,
+  onPlayAudio,
+  onArStart,
+  onTargetFound,
+}: FaceArPlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null)
   const cleanupRef = useRef<(() => void) | null>(null)
   const showMeshRef = useRef(false)
@@ -26,6 +34,11 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [showMesh, setShowMesh] = useState(false)
+
+  const landmarkKey = settings?.faceLandmark ?? 'nose'
+  const landmarkInfo = FACE_LANDMARKS[landmarkKey]
+  const occluderEnabled = settings?.faceOccluder === true
+  const mirrorSelfie = settings?.faceMirror !== false
 
   useEffect(() => {
     showMeshRef.current = showMesh
@@ -71,11 +84,11 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
       cam = await openCamera('user')
       const video = cam.video
       video.style.zIndex = '1'
-      video.style.transform = 'scaleX(-1)'
+      video.style.transform = mirrorSelfie ? 'scaleX(-1)' : ''
 
       setStatus('Loading face tracker...')
       controller = new Controller({})
-      await controller.setup(true)
+      await controller.setup(mirrorSelfie)
       controller.onInputResized(video)
       await controller.dummyRun(video)
 
@@ -88,10 +101,25 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
 
       const scene = new THREE.Scene()
       const camera = new THREE.PerspectiveCamera()
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1.4))
-      const sun = new THREE.DirectionalLight(0xffffff, 1.8)
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, settings?.ambientIntensity ?? 1.2))
+      const sun = new THREE.DirectionalLight(settings?.keyColor ?? 0xffffff, settings?.keyIntensity ?? 1.8)
       sun.position.set(2, 4, 3)
       scene.add(sun)
+
+      const faceGeometry = controller.createThreeFaceGeometry({
+        BufferGeometry: THREE.BufferGeometry,
+        BufferAttribute: THREE.BufferAttribute,
+      })
+
+      // Optional invisible depth occluder renders before visual accessories so glasses arms hide naturally.
+      const faceOccluder = new THREE.Mesh(
+        faceGeometry,
+        new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true }),
+      )
+      faceOccluder.matrixAutoUpdate = false
+      faceOccluder.renderOrder = -1
+      faceOccluder.visible = false
+      if (occluderEnabled) scene.add(faceOccluder)
 
       const faceAnchor = new THREE.Group()
       faceAnchor.matrixAutoUpdate = false
@@ -104,11 +132,8 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
       faceAnchor.add(built.group)
 
       const faceMesh = new THREE.Mesh(
-        controller.createThreeFaceGeometry({
-          BufferGeometry: THREE.BufferGeometry,
-          BufferAttribute: THREE.BufferAttribute,
-        }),
-        new THREE.MeshBasicMaterial({ color: 0x22d3ee, wireframe: true, transparent: true, opacity: 0.5 }),
+        faceGeometry,
+        new THREE.MeshBasicMaterial({ color: 0xdd8bf6, wireframe: true, transparent: true, opacity: 0.5 }),
       )
       faceMesh.matrixAutoUpdate = false
       faceMesh.visible = false
@@ -117,18 +142,23 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
       let foundOnce = false
       controller.onUpdate = ({ hasFace, estimateResult }) => {
         faceAnchor.visible = hasFace
+        faceOccluder.visible = hasFace && occluderEnabled
         faceMesh.visible = hasFace && showMeshRef.current
         if (!hasFace || !estimateResult) {
           setStatus('Looking for your face...')
           return
         }
-        setStatus('Face tracked ✓')
+        setStatus(`Face tracked (${landmarkInfo.label}) ✓`)
         if (!foundOnce) {
           foundOnce = true
           onTargetFound?.()
         }
-        faceAnchor.matrix.set(...(controller!.getLandmarkMatrix(NOSE_BRIDGE) as Parameters<THREE.Matrix4['set']>))
-        faceMesh.matrix.set(...(estimateResult.faceMatrix as Parameters<THREE.Matrix4['set']>))
+        faceAnchor.matrix.set(
+          ...(controller!.getLandmarkMatrix(landmarkInfo.index) as Parameters<THREE.Matrix4['set']>),
+        )
+        const faceMat = estimateResult.faceMatrix as Parameters<THREE.Matrix4['set']>
+        faceMesh.matrix.set(...faceMat)
+        if (occluderEnabled) faceOccluder.matrix.set(...faceMat)
       }
 
       resize = () => {
@@ -151,6 +181,7 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
       resize()
       window.addEventListener('resize', resize)
       controller.processVideo(video)
+      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, onPlayAudio)
       let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
         const now = performance.now()
@@ -159,7 +190,10 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
         if (faceAnchor.visible) stepSceneGroupMotion(built.group, now / 1000, delta)
         renderer?.render(scene, camera)
       })
-      cleanupRef.current = stopAll
+      cleanupRef.current = () => {
+        detachTap()
+        stopAll()
+      }
       onArStart?.()
     } catch (caught) {
       stopAll()
@@ -185,7 +219,7 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
           <Button variant="outline" onClick={() => setShowMesh(!showMesh)}>
             {showMesh ? 'Hide face mesh' : 'Show face mesh'}
           </Button>
-          <span role="status" className="text-sm font-medium">{status}</span>
+          <span role="status" className="text-sm font-medium text-[#f5f4f7]">{status}</span>
         </div>
       )}
 
@@ -193,7 +227,7 @@ export default function FaceArPlayer({ visuals, urls, onArStart, onTargetFound }
 
       <div
         ref={stageRef}
-        className={`relative w-full overflow-hidden rounded-card bg-black ${running ? 'h-[65vh] min-h-[360px]' : 'hidden'}`}
+        className={`relative w-full overflow-hidden rounded-[1.5rem] bg-black ${running ? 'h-[65vh] min-h-[360px]' : 'hidden'}`}
       />
     </div>
   )

@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { Controller } from 'mind-ar/dist/mindar-image.prod.js'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
-import type { VisualObject } from '../editor/sceneSchema'
+import type { SceneSettings, VisualObject } from '../editor/sceneSchema'
 import { attachTapRaycaster, stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
@@ -26,6 +26,8 @@ type ImageArPlayerProps = {
   experienceUrl: string
   visuals: VisualObject[]
   urls: ReadonlyMap<string, string>
+  settings?: SceneSettings
+  onPlayAudio?: (audioId?: string) => void
   onArStart?: () => void
   onTargetFound?: () => void
 }
@@ -38,6 +40,8 @@ export default function ImageArPlayer({
   experienceUrl,
   visuals,
   urls,
+  settings,
+  onPlayAudio,
   onArStart,
   onTargetFound,
 }: ImageArPlayerProps) {
@@ -94,9 +98,10 @@ export default function ImageArPlayer({
     let resize = () => undefined
 
     try {
+      const cardLabel = settings?.qrCardFooter?.trim() || title
       const targetEl =
         mode === 'qr'
-          ? drawQrCardCanvas(experienceUrl, slug, title)
+          ? drawQrCardCanvas(experienceUrl, slug, cardLabel)
           : targetImageUrl
             ? await loadImageElement(targetImageUrl)
             : null
@@ -123,8 +128,8 @@ export default function ImageArPlayer({
 
       const scene = new THREE.Scene()
       const camera = new THREE.PerspectiveCamera()
-      scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, 1.4))
-      const sun = new THREE.DirectionalLight(0xffffff, 1.8)
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x888888, settings?.ambientIntensity ?? 1.2))
+      const sun = new THREE.DirectionalLight(settings?.keyColor ?? 0xffffff, settings?.keyIntensity ?? 1.8)
       sun.position.set(2, 4, 3)
       scene.add(sun)
 
@@ -137,8 +142,9 @@ export default function ImageArPlayer({
       disposeScene = built.dispose
       built.group.scale.setScalar(scale)
       built.group.rotation.y = THREE.MathUtils.degToRad(yaw)
-      // MindAR image anchor +Z points out toward the viewer; rotate X +90deg so upright objects stand out of the card.
-      built.group.rotation.x = Math.PI / 2
+      const anchorOrientation =
+        mode === 'qr' ? (settings?.qrAnchorOrientation ?? 'flat') : (settings?.imageAnchorOrientation ?? 'flat')
+      built.group.rotation.x = anchorOrientation === 'upright' ? 0 : Math.PI / 2
       contentRef.current = built.group
       anchor.add(built.group)
 
@@ -200,7 +206,7 @@ export default function ImageArPlayer({
       window.addEventListener('resize', resize)
       controller.dummyRun(video)
       controller.processVideo(video)
-      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group)
+      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, onPlayAudio)
       let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
         const now = performance.now()

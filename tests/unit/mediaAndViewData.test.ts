@@ -7,6 +7,7 @@ import {
   addVideo,
   createEmptyScene,
   setMediaSettings,
+  setPanoramaAssetId,
   setSceneSettings,
   setShapeSettings,
   setTargetAssetId,
@@ -50,7 +51,11 @@ describe('sceneOps media, shapes, text, behavior, and targets', () => {
     expect(scene.targetAssetId).toBe('target-1')
 
     scene = setTargetAssetId(scene, undefined)
+    scene = setPanoramaAssetId(scene, 'pano-1')
     expect(scene.targetAssetId).toBeUndefined()
+    expect(scene.panoramaAssetId).toBe('pano-1')
+    scene = setPanoramaAssetId(scene, undefined)
+    expect(scene.panoramaAssetId).toBeUndefined()
   })
 
   it('builds valid scenes from every starter template without missing assets', () => {
@@ -73,6 +78,7 @@ describe('buildViewData with visuals and targets', () => {
     scene = addImage(scene, { id: 'img-1', originalName: 'poster.png' }, 'obj-img')
     scene = addVideo(scene, { id: 'vid-1', originalName: 'demo.mp4' }, 'obj-vid')
     scene = setTargetAssetId(scene, 'target-img')
+    scene = setPanoramaAssetId(scene, 'pano-vid')
 
     const withUrls = buildViewData(
       scene,
@@ -80,12 +86,16 @@ describe('buildViewData with visuals and targets', () => {
         ['img-1', 'https://example.com/poster.png'],
         ['vid-1', 'https://example.com/demo.mp4'],
         ['target-img', 'https://example.com/target.png'],
+        ['pano-vid', 'https://example.com/sky.mp4'],
       ]),
       new Set(),
+      new Map([['pano-vid', 'video']]),
     )
     expect(withUrls.visuals).toHaveLength(2)
     expect(withUrls.models).toHaveLength(0)
     expect(withUrls.targetImageUrl).toBe('https://example.com/target.png')
+    expect(withUrls.panoramaUrl).toBe('https://example.com/sky.mp4')
+    expect(withUrls.panoramaKind).toBe('video')
     expect(withUrls.missing.size).toBe(0)
 
     const missingTarget = buildViewData(

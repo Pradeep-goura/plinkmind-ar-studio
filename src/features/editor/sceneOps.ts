@@ -156,6 +156,15 @@ export function setTargetAssetId(scene: Scene, targetAssetId: string | undefined
   return { ...scene, targetAssetId }
 }
 
+export function setPanoramaAssetId(scene: Scene, panoramaAssetId: string | undefined): Scene {
+  if (!panoramaAssetId) {
+    const rest = { ...scene }
+    delete rest.panoramaAssetId
+    return rest
+  }
+  return { ...scene, panoramaAssetId }
+}
+
 export function setSceneSettings(scene: Scene, patch: Partial<SceneSettings>): Scene {
   return {
     ...scene,

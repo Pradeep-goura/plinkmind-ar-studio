@@ -6,6 +6,7 @@ import { listAssets } from '../features/assets/assetsApi'
 import { AssetLibraryPanel } from '../features/assets/AssetLibraryPanel'
 import { EditorToolbar } from '../features/editor/EditorToolbar'
 import { HierarchyPanel } from '../features/editor/HierarchyPanel'
+import { ModeStudioBar } from '../features/editor/ModeStudioBar'
 import { PropertiesPanel } from '../features/editor/PropertiesPanel'
 import {
   addAudio,
@@ -16,7 +17,6 @@ import {
   addVideo,
   findObject,
   removeObject,
-  setTargetAssetId,
   setTransform,
   setVisible,
 } from '../features/editor/sceneOps'
@@ -45,6 +45,7 @@ function SceneEditor({ projectId }: { projectId: string }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [mode, setMode] = useState<TransformMode>('translate')
   const [playing, setPlaying] = useState(false)
+  const [showGuide, setShowGuide] = useState(true)
   const [publishing, setPublishing] = useState(false)
   const [publishNotice, setPublishNotice] = useState<{ tone: 'success' | 'error'; text: string; url?: string } | null>(null)
 
@@ -106,7 +107,6 @@ function SceneEditor({ projectId }: { projectId: string }) {
   }
 
   const assetsById = new Map(extra.assets.map((asset) => [asset.id, asset]))
-  const imageAssets = extra.assets.filter((asset) => asset.kind === 'image')
   const selected = selectedId ? findObject(scene, selectedId) : undefined
 
   function handleAddModel(asset: Asset) {
@@ -209,29 +209,15 @@ function SceneEditor({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {extra.project.trackingMode === 'image' && (
-        <div className="mx-auto max-w-[1440px] px-4 pt-3">
-          <div className="border-flash flex flex-wrap items-center gap-3 rounded-2xl p-3.5 text-sm">
-            <label htmlFor="target-image-select" className="font-medium text-white">
-              Photo recognition target image:
-            </label>
-            <select
-              id="target-image-select"
-              value={scene.targetAssetId ?? ''}
-              onChange={(event) => change(setTargetAssetId(scene, event.target.value || undefined))}
-              className="rounded-lg border border-white/15 bg-[#0d0b12] px-3 py-1.5 text-xs text-white"
-            >
-              <option value="">Choose an uploaded image...</option>
-              {imageAssets.map((img) => (
-                <option key={img.id} value={img.id}>{img.originalName}</option>
-              ))}
-            </select>
-            <span className="text-xs text-[#b2b0b7]">
-              High-contrast, detailed artwork tracks fastest on phone cameras.
-            </span>
-          </div>
-        </div>
-      )}
+      <ModeStudioBar
+        project={extra.project}
+        scene={scene}
+        assets={extra.assets}
+        selectedObject={selected}
+        showGuide={showGuide}
+        onToggleGuide={setShowGuide}
+        onChange={change}
+      />
 
       <div className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-[290px_1fr_320px]">
         <div className="space-y-4">
@@ -259,6 +245,8 @@ function SceneEditor({ projectId }: { projectId: string }) {
           <Viewport
             scene={scene}
             assets={extra.assets}
+            trackingMode={extra.project.trackingMode}
+            showGuide={showGuide}
             selectedId={selectedId}
             mode={mode}
             playing={playing}
