@@ -90,6 +90,7 @@ export default function ImageArPlayer({
       if (contentRef.current) disposeObject3D(contentRef.current)
       contentRef.current = null
       disposeScene?.()
+      renderer?.forceContextLoss()
       renderer?.dispose()
       renderer?.domElement.remove()
       setRunning(false)

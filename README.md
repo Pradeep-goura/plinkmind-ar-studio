@@ -58,7 +58,7 @@ model in their room with AR.
 | Diagnostics | `/diag`: device and network report | ✅ | Seen on a computer; not yet run on the failing phones |
 | AR lab | `/lab/ar/:slug`: whole-scene WebXR player with size/rotate sliders + pinch/drag | 🧪 | Pinch/drag + media/primitives/animation support added; not confirmed on a real phone yet |
 | Deploy | Cloudflare Workers static assets, auto-build from GitHub `main` | ✅ | CSP headers added in `public/_headers` |
-| Tests | 130 unit tests (`vitest run`, 19 files) | ✅ | Automated tests use no real phone |
+| Tests | 131 unit tests (`vitest run`, 20 files) | ✅ | Automated tests use no real phone |
 | Security | Row Level Security on every table, SQL isolation tests | ✅ | Tests passed for projects, assets, scenes and publishing |
 
 Not available on iPhone: WebXR AR. Sources disagree, and the newest ones say iPhone Safari does

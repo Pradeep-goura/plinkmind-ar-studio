@@ -17,12 +17,13 @@ export default function ArLauncher({ src, alt }: ArLauncherProps) {
     const viewer = document.createElement('model-viewer')
     viewer.setAttribute('src', src)
     viewer.setAttribute('alt', alt)
+    viewer.setAttribute('autoplay', '')
     viewer.setAttribute('ar', '')
     viewer.setAttribute('ar-modes', 'webxr scene-viewer quick-look')
     viewer.setAttribute('camera-controls', '')
     viewer.setAttribute('touch-action', 'pan-y')
     viewer.setAttribute('shadow-intensity', '1')
-    viewer.style.cssText = 'display:block;width:100%;height:300px;background:#e5e5e5;border-radius:6px;'
+    viewer.style.cssText = 'display:block;width:100%;height:320px;background:#07060b;border-radius:16px;'
 
     // model-viewer shows this button only on devices that can start AR.
     const button = document.createElement('button')
@@ -30,8 +31,8 @@ export default function ArLauncher({ src, alt }: ArLauncherProps) {
     button.type = 'button'
     button.textContent = 'View in AR'
     button.style.cssText =
-      'position:absolute;bottom:12px;right:12px;padding:10px 16px;border:0;border-radius:6px;' +
-      'background:#0b0b0c;color:#ffffff;font-size:14px;font-weight:600;cursor:pointer;'
+      'position:absolute;bottom:14px;right:14px;padding:10px 18px;border:1px solid rgba(255,255,255,0.22);border-radius:9999px;' +
+      'background:linear-gradient(115deg,#302b89,#8843db,#cf38c9);color:#ffffff;font-size:14px;font-weight:600;cursor:pointer;'
     viewer.appendChild(button)
 
     viewer.addEventListener('error', () => {

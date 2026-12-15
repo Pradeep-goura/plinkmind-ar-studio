@@ -73,6 +73,7 @@ export default function FaceArPlayer({
       cam?.stop()
       if (sceneGroup) disposeObject3D(sceneGroup)
       disposeScene?.()
+      renderer?.forceContextLoss()
       renderer?.dispose()
       renderer?.domElement.remove()
       setRunning(false)

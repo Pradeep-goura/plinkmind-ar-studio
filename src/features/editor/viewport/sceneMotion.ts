@@ -12,31 +12,42 @@ export function safeExternalUrl(raw: string | undefined): string | null {
   return null
 }
 
-export function stepGroupAnimation(group: THREE.Object3D, elapsed: number, delta: number) {
+export function stepMixers(root: THREE.Object3D, delta: number): boolean {
+  let active = false
+  root.traverse((node) => {
+    const mixer = node.userData.__mixer as THREE.AnimationMixer | undefined
+    if (mixer) {
+      mixer.update(delta)
+      active = true
+    }
+  })
+  return active
+}
+
+export function stepGroupAnimation(group: THREE.Object3D, elapsed: number, delta: number): boolean {
+  let active = stepMixers(group, delta)
   const object = group.userData.visualObject as VisualObject | undefined
-  if (!object) return false
+  if (!object) return active
 
   const activeSpin = group.userData.spinActive as boolean | undefined
   const mode = activeSpin === true ? 'spin-y' : activeSpin === false ? 'none' : object.animation ?? 'none'
-  if (mode === 'none') return false
+  if (mode === 'none') return active
 
   const speed = object.animationSpeed ?? 1
   if (mode === 'spin-y') {
     group.rotation.y += delta * speed * 1.15
-    return true
-  }
-  if (mode === 'float') {
+    active = true
+  } else if (mode === 'float') {
     const baseY = typeof group.userData.baseY === 'number' ? (group.userData.baseY as number) : object.position[1]
     group.position.y = baseY + Math.sin(elapsed * speed * 2.1) * 0.08
-    return true
-  }
-  if (mode === 'pulse') {
+    active = true
+  } else if (mode === 'pulse') {
     const baseScale = (group.userData.baseScale as [number, number, number] | undefined) ?? object.scale
     const factor = 1 + Math.sin(elapsed * speed * 2.6) * 0.07
     group.scale.set(baseScale[0] * factor, baseScale[1] * factor, baseScale[2] * factor)
-    return true
+    active = true
   }
-  return false
+  return active
 }
 
 export function stepSceneGroupMotion(root: THREE.Object3D, elapsed: number, delta: number): boolean {

@@ -44,7 +44,13 @@ export class ArSessionEngine {
     this.callbacks = callbacks
 
     // No antialiasing and a slightly smaller picture: much lighter on a mid-range phone.
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' })
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, powerPreference: 'high-performance' })
+    } catch {
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, failIfMajorPerformanceCaveat: false })
+    }
+    this.renderer = renderer
     this.renderer.setPixelRatio(1)
     this.renderer.xr.enabled = true
     this.renderer.xr.setFramebufferScaleFactor(0.8)
@@ -260,6 +266,7 @@ export class ArSessionEngine {
     this.reticleGeometry.dispose()
     this.reticleMaterial.dispose()
     this.visualLoader.dispose()
+    this.renderer.forceContextLoss()
     this.renderer.dispose()
   }
 }

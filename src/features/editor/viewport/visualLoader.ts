@@ -121,15 +121,28 @@ export function createSharedVisualLoader() {
   const textureLoader = new THREE.TextureLoader()
   textureLoader.setCrossOrigin('anonymous')
 
-  const modelTemplates = new Map<string, Promise<THREE.Object3D>>()
+  const modelTemplates = new Map<string, Promise<{ scene: THREE.Object3D; animations: THREE.AnimationClip[] }>>()
 
   async function loadModelInstance(assetId: string, url: string): Promise<THREE.Object3D> {
     let template = modelTemplates.get(assetId)
     if (!template) {
-      template = loader.loadAsync(url).then((gltf) => gltf.scene)
+      template = loader.loadAsync(url).then((gltf) => ({ scene: gltf.scene, animations: gltf.animations }))
       modelTemplates.set(assetId, template)
     }
-    return SkeletonUtils.clone(await template)
+    const loaded = await template
+    const clone = SkeletonUtils.clone(loaded.scene)
+    if (loaded.animations.length > 0) {
+      const mixer = new THREE.AnimationMixer(clone)
+      for (const clip of loaded.animations) {
+        mixer.clipAction(clip).play()
+      }
+      clone.userData.__mixer = mixer
+      clone.userData.__cleanup = () => {
+        mixer.stopAllAction()
+        mixer.uncacheRoot(clone)
+      }
+    }
+    return clone
   }
 
   async function loadImageMesh(url: string, opacity: number): Promise<THREE.Mesh> {
@@ -208,7 +221,7 @@ export function createSharedVisualLoader() {
 
   function dispose() {
     modelTemplates.forEach((promise) => {
-      void promise.then(disposeObject3D).catch(() => undefined)
+      void promise.then((loaded) => disposeObject3D(loaded.scene)).catch(() => undefined)
     })
     modelTemplates.clear()
     draco.dispose()

@@ -87,7 +87,13 @@ export class ViewportEngine {
     this.animateObjects = options.animate ?? false
 
     const transparent = options.transparent ?? false
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent })
+    let renderer: THREE.WebGLRenderer
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: transparent })
+    } catch {
+      renderer = new THREE.WebGLRenderer({ antialias: false, alpha: transparent, failIfMajorPerformanceCaveat: false })
+    }
+    this.renderer = renderer
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, options.maxPixelRatio ?? 2))
     if (transparent) this.renderer.setClearColor(0x000000, 0)
     else this.renderer.setClearColor(0x07060b)
@@ -496,6 +502,7 @@ export class ViewportEngine {
     this.pendingMaterial.dispose()
     this.errorMaterial.dispose()
     this.environmentTarget?.dispose()
+    this.renderer.forceContextLoss()
     this.renderer.dispose()
     canvas.remove()
   }

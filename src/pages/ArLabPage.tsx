@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PlinkmindMark } from '../components/layout/PlinkmindMark'
@@ -74,7 +74,14 @@ function ArLabContent({ slug, title, urls, view, allowScale, allowRotate }: Cont
   }, [])
 
   useEffect(() => {
-    const engine = new ArSessionEngine({ onPhase: setPhase })
+    let engine: ArSessionEngine
+    try {
+      engine = new ArSessionEngine({ onPhase: setPhase })
+    } catch (error) {
+      console.error('WebGL initialization failed for AR', error)
+      Promise.resolve().then(() => setLoad({ status: 'error' }))
+      return
+    }
     engineRef.current = engine
     let ignore = false
 
@@ -194,8 +201,9 @@ function ArLabContent({ slug, title, urls, view, allowScale, allowRotate }: Cont
 
       {load.status === 'loading' && <p role="status">Preparing the scene...</p>}
       {load.status === 'error' && (
-        <Notice tone="error" title="The scene could not be prepared">
-          Try reloading the page.
+        <Notice tone="error" title="Could not start 3D graphics in this browser">
+          Your browser rejected a WebGL context (closing extra browser tabs or using Open Quick Look /
+          Scene Viewer on the main experience page may help).
         </Notice>
       )}
       {load.status === 'ready' && (
@@ -301,20 +309,29 @@ export function ArLabPage() {
   const { slug } = useParams()
   const valid = slug !== undefined && isValidSlug(slug)
   const state = usePublicExperience(valid ? slug : undefined)
-  const webglOk = useMemo(() => isWebGLAvailable(), [])
+  const [webglOk, setWebglOk] = useState<boolean>(() => isWebGLAvailable())
+
+  // Android Chrome sometimes releases previous route GPU slots one tick after navigation.
+  useEffect(() => {
+    if (webglOk) return
+    const timer = window.setTimeout(() => {
+      if (isWebGLAvailable()) setWebglOk(true)
+    }, 180)
+    return () => window.clearTimeout(timer)
+  }, [webglOk])
 
   if (!valid || state.status === 'not-found') {
     return (
       <Frame>
-        <h1 className="text-2xl font-semibold">This experience is not available</h1>
-        <p>The link may be wrong, or the creator has unpublished it.</p>
+        <h1 className="text-2xl font-semibold text-white">This experience is not available</h1>
+        <p className="text-sm text-[#b2b0b7]">The link may be wrong, or the creator has unpublished it.</p>
       </Frame>
     )
   }
   if (state.status === 'loading') {
     return (
       <Frame>
-        <p role="status">Loading the experience...</p>
+        <p role="status" className="text-sm text-[#dd8bf6]">Loading the experience...</p>
       </Frame>
     )
   }
@@ -328,9 +345,16 @@ export function ArLabPage() {
   if (!webglOk) {
     return (
       <Frame>
-        <Notice tone="warning" title="3D graphics are not available">
-          This browser or device cannot run WebGL, which AR needs.
+        <Notice tone="warning" title="3D graphics temporarily unavailable">
+          This phone browser could not allocate a WebGL context right now. Try closing unused browser
+          tabs, tapping Retry, or opening Quick Look / Scene Viewer on the main experience page.
         </Notice>
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={() => setWebglOk(isWebGLAvailable())}>Retry WebGL</Button>
+          <Link to={`/experience/${state.experience.slug}`} className="btn-ice inline-flex items-center px-5 py-2.5 text-sm font-medium">
+            Back to experience page
+          </Link>
+        </div>
       </Frame>
     )
   }

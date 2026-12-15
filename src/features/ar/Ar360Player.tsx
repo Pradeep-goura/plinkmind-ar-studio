@@ -64,6 +64,7 @@ export default function Ar360Player({
       if (sceneGroup) disposeObject3D(sceneGroup)
       if (dome) disposeObject3D(dome)
       disposeScene?.()
+      renderer?.forceContextLoss()
       renderer?.dispose()
       renderer?.domElement.remove()
       setRunning(false)

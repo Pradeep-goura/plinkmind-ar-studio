@@ -22,9 +22,11 @@ export default function ModelViewer({ url }: { url: string }) {
     const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 1000)
     camera.position.set(2.5, 1.8, 3.5)
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, failIfMajorPerformanceCaveat: false })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     container.appendChild(renderer.domElement)
+    let mixer: THREE.AnimationMixer | null = null
+    let lastTick = performance.now()
 
     scene.add(new THREE.HemisphereLight(0xffffff, 0x666666, 1.2))
     const sun = new THREE.DirectionalLight(0xffffff, 2)
@@ -67,6 +69,12 @@ export default function ModelViewer({ url }: { url: string }) {
         root.position.z -= centre.z
         root.position.y -= box.min.y
         scene.add(root)
+        if (gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(root)
+          for (const clip of gltf.animations) {
+            mixer.clipAction(clip).play()
+          }
+        }
         setStatus('ready')
       },
       undefined,
@@ -77,6 +85,10 @@ export default function ModelViewer({ url }: { url: string }) {
     )
 
     renderer.setAnimationLoop(() => {
+      const now = performance.now()
+      const delta = Math.min((now - lastTick) / 1000, 0.1)
+      lastTick = now
+      mixer?.update(delta)
       controls.update()
       renderer.render(scene, camera)
     })
@@ -84,6 +96,7 @@ export default function ModelViewer({ url }: { url: string }) {
     return () => {
       disposed = true
       renderer.setAnimationLoop(null)
+      mixer?.stopAllAction()
       observer.disconnect()
       controls.dispose()
       draco.dispose()
@@ -94,6 +107,7 @@ export default function ModelViewer({ url }: { url: string }) {
           materials.forEach((material) => material.dispose())
         }
       })
+      renderer.forceContextLoss()
       renderer.dispose()
       renderer.domElement.remove()
     }

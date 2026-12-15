@@ -41,6 +41,7 @@ export default function HeroStage({ models, urls, missing }: HeroStageProps) {
         showGrid: false,
         environment: true,
         autoRotate: !reducedMotion,
+        animate: true,
         scrollFriendly: true,
       },
     )
