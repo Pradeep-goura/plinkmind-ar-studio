@@ -7,7 +7,7 @@ import { firstError, projectNameSchema } from '../../lib/validation/forms'
 import type { Project, ProjectStatus, TrackingMode } from '../../types/project'
 import { listAssets } from '../assets/assetsApi'
 import { useAuth } from '../auth/useAuth'
-import { buildSceneFromTemplate } from '../editor/sceneTemplates'
+import { STARTER_EXAMPLES, buildSceneFromTemplate } from '../editor/sceneTemplates'
 import type { SceneTemplateId } from '../editor/sceneTemplates'
 import { seedProjectScene } from '../editor/scenesApi'
 import { listPublishInfo, publishProject, unpublishProject } from '../publishing/publishApi'
@@ -124,6 +124,29 @@ export function ProjectManager() {
     })
   }
 
+  function handleSeedStarterExamples() {
+    if (state.status !== 'ready') return
+    const workspaceId = state.workspaceId
+    const existingNames = new Set(state.projects.map((p) => p.name.toLowerCase()))
+    const missing = STARTER_EXAMPLES.filter((ex) => !existingNames.has(ex.name.toLowerCase()))
+    if (missing.length === 0) {
+      setNotice({ tone: 'success', text: 'All 6 mode starter examples are already in your workspace.' })
+      return
+    }
+
+    void runAction(async () => {
+      const created: Project[] = []
+      for (const item of missing) {
+        const project = await createProject(workspaceId, item.name, item.mode)
+        const starterScene = buildSceneFromTemplate(item.templateId, () => crypto.randomUUID())
+        await seedProjectScene(project.id, starterScene)
+        created.push(project)
+      }
+      changeProjects((list) => [...created.reverse(), ...list])
+      return `Added ${created.length} interactive starter example${created.length > 1 ? 's' : ''} covering QR, Photo, Geo, SLAM, 360°, and Face.`
+    })
+  }
+
   function handleRename(project: Project, rawName: string) {
     const parsed = projectNameSchema.safeParse(rawName)
     if (!parsed.success) {
@@ -235,10 +258,15 @@ export function ProjectManager() {
           <p className="text-eyebrow">Active projects</p>
           <h2 className="mt-1 text-xl font-medium text-white">Your AR Studio projects</h2>
           <p className="mt-1 text-sm text-[#b2b0b7]">
-            Create SLAM, QR code, Photo, 360°, Face Tracking, and 3D Configurator experiences.
+            Create SLAM, QR code, Photo, Geo GPS, 360°, Face Tracking, and Multi-Scene PRO experiences.
           </p>
         </div>
-        <Button type="button" onClick={() => setCreateOpen(true)}>+ Create a new project</Button>
+        <div className="flex flex-wrap gap-2.5">
+          <Button type="button" variant="outline" disabled={busy} onClick={handleSeedStarterExamples}>
+            Load 6 mode examples
+          </Button>
+          <Button type="button" onClick={() => setCreateOpen(true)}>+ Create a new project</Button>
+        </div>
       </div>
 
       <CreateProjectModal

@@ -12,11 +12,17 @@ import {
   addAudio,
   addImage,
   addModel,
+  addParticles,
   addShape,
+  addSubScene,
   addText,
   addVideo,
   findObject,
+  getSubScenes,
   removeObject,
+  removeSubScene,
+  renameSubScene,
+  selectSubScene,
   setTransform,
   setVisible,
 } from '../features/editor/sceneOps'
@@ -145,6 +151,15 @@ function SceneEditor({ projectId }: { projectId: string }) {
     setSelectedId(id)
   }
 
+  function handleAddParticles() {
+    const id = crypto.randomUUID()
+    change(addParticles(scene, id))
+    setSelectedId(id)
+  }
+
+  const subScenes = getSubScenes(scene, projectId)
+  const activeSubIndex = Math.min(scene.activeSceneIndex ?? 0, subScenes.length - 1)
+
   function handleToggleVisible(id: string) {
     const object = findObject(scene, id)
     if (object) change(setVisible(scene, id, !object.visible))
@@ -219,6 +234,63 @@ function SceneEditor({ projectId }: { projectId: string }) {
         onChange={change}
       />
 
+      <div className="mx-auto max-w-[1440px] px-4 pt-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-[#0d0b12]/80 px-3 py-2 text-xs">
+          <span className="font-mono uppercase tracking-[0.12em] text-[#b2b0b7]">Scenes</span>
+          {subScenes.map((sub, idx) => {
+            const active = idx === activeSubIndex
+            return (
+              <div key={sub.id} className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedId(null)
+                    change(selectSubScene(scene, idx))
+                  }}
+                  onDoubleClick={() => {
+                    const nextName = window.prompt('Rename sub-scene', sub.name)
+                    if (nextName?.trim()) change(renameSubScene(scene, idx, nextName, projectId))
+                  }}
+                  title="Click to switch · Double-click to rename"
+                  className={`rounded-full px-3 py-1 transition ${
+                    active
+                      ? 'bg-[#915cff]/25 font-medium text-[#dd8bf6] ring-1 ring-[#dd8bf6]/50'
+                      : 'border border-white/15 text-[#b2b0b7] hover:text-white'
+                  }`}
+                >
+                  {idx + 1}. {sub.name}
+                </button>
+                {active && subScenes.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={`Delete ${sub.name}`}
+                    onClick={() => {
+                      setSelectedId(null)
+                      change(removeSubScene(scene, idx, projectId))
+                    }}
+                    className="rounded-full px-1.5 text-[#8f8c97] hover:text-red-300"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            )
+          })}
+          {subScenes.length < 12 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedId(null)
+                change(addSubScene(scene, crypto.randomUUID(), projectId))
+              }}
+              className="rounded-full border border-dashed border-white/25 px-3 py-1 text-[#dd8bf6] hover:border-[#dd8bf6]"
+            >
+              + Scene
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-[290px_1fr_320px]">
         <div className="space-y-4">
           <HierarchyPanel
@@ -238,6 +310,7 @@ function SceneEditor({ projectId }: { projectId: string }) {
             onAddAudio={handleAddAudio}
             onAddShape={handleAddShape}
             onAddText={handleAddText}
+            onAddParticles={handleAddParticles}
           />
         </div>
 

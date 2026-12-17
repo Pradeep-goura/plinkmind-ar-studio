@@ -3,14 +3,14 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
-import type { ShapeObject, TextObject, VisualObject } from '../sceneSchema'
+import type { ParticlesObject, ShapeObject, TextObject, VisualObject } from '../sceneSchema'
 import { toRadians } from './transformMath'
 
 export function disposeObject3D(root: THREE.Object3D) {
   root.traverse((node) => {
     const cleanup = node.userData.__cleanup
     if (typeof cleanup === 'function') (cleanup as () => void)()
-    if (node instanceof THREE.Mesh) {
+    if (node instanceof THREE.Mesh || node instanceof THREE.Points) {
       node.geometry.dispose()
       const materials = Array.isArray(node.material) ? node.material : [node.material]
       for (const material of materials) {
@@ -62,6 +62,31 @@ function buildShapeMesh(object: ShapeObject): THREE.Mesh {
   })
 
   return new THREE.Mesh(geometry, material)
+}
+
+function buildParticlesPoints(object: ParticlesObject): THREE.Points {
+  const count = Math.max(10, Math.min(600, Math.round(object.count)))
+  const positions = new Float32Array(count * 3)
+  // Deterministic golden-angle / trig spiral distribution so sparkles look identical everywhere.
+  for (let i = 0; i < count; i++) {
+    const t = (i + 0.5) / count
+    const phi = i * 2.39996323
+    const r = object.radius * Math.cbrt(t)
+    const y = (Math.sin(i * 1.6180339) * 0.5 + 0.5) * object.radius * 0.85
+    positions[i * 3] = Math.cos(phi) * r
+    positions[i * 3 + 1] = y
+    positions[i * 3 + 2] = Math.sin(phi) * r
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  const material = new THREE.PointsMaterial({
+    color: new THREE.Color(object.color),
+    size: object.size,
+    transparent: true,
+    opacity: object.opacity,
+    depthWrite: false,
+  })
+  return new THREE.Points(geometry, material)
 }
 
 function buildTextMesh(object: TextObject): THREE.Mesh {
@@ -213,6 +238,7 @@ export function createSharedVisualLoader() {
   async function loadVisualObject(object: VisualObject, url?: string): Promise<THREE.Object3D> {
     if (object.type === 'shape') return buildShapeMesh(object)
     if (object.type === 'text') return buildTextMesh(object)
+    if (object.type === 'particles') return buildParticlesPoints(object)
     if (!url) throw new Error(`Missing URL for ${object.name}`)
     if (object.type === 'model') return loadModelInstance(object.assetId, url)
     if (object.type === 'image') return loadImageMesh(url, object.opacity)

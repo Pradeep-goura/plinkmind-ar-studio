@@ -36,8 +36,31 @@ export function PublishPanel({ project, info, busy, onPublish, onUnpublish }: Pu
   }
 
   const url = buildExperienceUrl(window.location.origin, info.slug)
-  const embedSnippet = `<iframe src="${url}?embed=1" title="${project.name.replace(/"/g, '&quot;')}" style="width:100%;height:560px;border:0;border-radius:16px;" allow="camera;xr-spatial-tracking;gyroscope;accelerometer" allowfullscreen></iframe>`
+  const embedSnippet = `<iframe src="${url}?embed=1" title="${project.name.replace(/"/g, '&quot;')}" style="width:100%;height:560px;border:0;border-radius:16px;" allow="camera;geolocation;xr-spatial-tracking;gyroscope;accelerometer" allowfullscreen></iframe>`
   const onLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+
+  function downloadEmbedHtml() {
+    if (!info) return
+    const safeTitle = project.name.replace(/[<>&"]/g, '')
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${safeTitle}</title>
+  <style>html,body,iframe{margin:0;padding:0;width:100%;height:100%;border:0;background:#060508;}</style>
+</head>
+<body>
+  <iframe src="${url}?embed=1" title="${safeTitle}" allow="camera;geolocation;xr-spatial-tracking;gyroscope;accelerometer" allowfullscreen></iframe>
+</body>
+</html>`
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(blob)
+    link.download = `plinkmind-embed-${info.slug}.html`
+    link.click()
+    URL.revokeObjectURL(link.href)
+  }
 
   async function copyText(text: string, mode: 'copied-link' | 'copied-embed') {
     try {
@@ -122,13 +145,18 @@ export function PublishPanel({ project, info, busy, onPublish, onUnpublish }: Pu
             onFocus={(event) => event.target.select()}
             className="w-full rounded border border-white/10 bg-black p-2 font-mono text-[11px] text-[#f5f4f7]"
           />
-          <Button
-            variant="outline"
-            className="mt-2 px-3 py-1 text-xs"
-            onClick={() => void copyText(embedSnippet, 'copied-embed')}
-          >
-            Copy embed HTML
-          </Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="px-3 py-1 text-xs"
+              onClick={() => void copyText(embedSnippet, 'copied-embed')}
+            >
+              Copy embed HTML
+            </Button>
+            <Button variant="outline" className="px-3 py-1 text-xs" onClick={downloadEmbedHtml}>
+              Download HTML page
+            </Button>
+          </div>
         </div>
       )}
 

@@ -19,6 +19,7 @@ const typeLabels: Record<SceneObject['type'], string> = {
   video: 'Video',
   shape: 'Shape',
   text: '3D Text',
+  particles: 'Sparkles',
   audio: 'Audio',
 }
 

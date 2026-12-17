@@ -5,7 +5,7 @@ import type { Asset } from '../../types/asset'
 import type { Project } from '../../types/project'
 import { createAssetUrl } from '../assets/assetsApi'
 import { drawQrCardCanvas } from '../ar/qrCard'
-import { setPanoramaAssetId, setSceneSettings, setTargetAssetId, setTransform } from './sceneOps'
+import { addVideo, setPanoramaAssetId, setSceneSettings, setTargetAssetId, setTransform } from './sceneOps'
 import { FACE_LANDMARKS, isVisualObject } from './sceneSchema'
 import type {
   AnchorOrientation,
@@ -46,9 +46,33 @@ export function ModeStudioBar({
 }: ModeStudioBarProps) {
   const settings: Partial<SceneSettings> = scene.settings ?? {}
   const imageAssets = assets.filter((a) => a.kind === 'image')
+  const videoAssets = assets.filter((a) => a.kind === 'video')
   const panoAssets = assets.filter((a) => a.kind === 'image' || a.kind === 'video')
   const [report, setReport] = useState<TrackabilityReport | null>(null)
   const [analyzing, setAnalyzing] = useState(false)
+  const [gpsStatus, setGpsStatus] = useState<string | null>(null)
+
+  function useCurrentGps() {
+    if (!navigator.geolocation) {
+      setGpsStatus('GPS unavailable here')
+      return
+    }
+    setGpsStatus('Reading GPS...')
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        onChange(
+          setSceneSettings(scene, {
+            geoLat: Number(pos.coords.latitude.toFixed(6)),
+            geoLng: Number(pos.coords.longitude.toFixed(6)),
+            geoRadiusMeters: settings.geoRadiusMeters ?? 50,
+          }),
+        )
+        setGpsStatus(`±${Math.round(pos.coords.accuracy)}m`)
+      },
+      (err) => setGpsStatus(err.message || 'GPS denied'),
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
+  }
 
   useEffect(() => {
     if (project.trackingMode !== 'image' || !scene.targetAssetId) return
@@ -165,6 +189,31 @@ export function ModeStudioBar({
                   <StatusBadge tone={scoreTones[report.rating]} label={`Tracking ${report.rating} (${report.score})`} />
                   <span className="text-[#b2b0b7]">{report.summary}</span>
                 </span>
+              )}
+              {scene.targetAssetId && videoAssets.length > 0 && (
+                <select
+                  aria-label="Pair live-photo video overlay"
+                  defaultValue=""
+                  onChange={(event) => {
+                    const video = videoAssets.find((v) => v.id === event.target.value)
+                    if (!video) return
+                    const vidId = crypto.randomUUID()
+                    const next = addVideo(scene, video, vidId)
+                    onChange(
+                      setTransform(next, vidId, {
+                        position: [0, 0.02, 0],
+                        rotation: settings.imageAnchorOrientation === 'upright' ? [0, 0, 0] : [-90, 0, 0],
+                      }),
+                    )
+                    event.target.value = ''
+                  }}
+                  className="rounded-lg border border-[#dd8bf6]/40 bg-[#0d0b12] px-2.5 py-1 text-xs text-[#dd8bf6]"
+                >
+                  <option value="">+ Pair live-photo video...</option>
+                  {videoAssets.map((v) => (
+                    <option key={v.id} value={v.id}>{v.originalName}</option>
+                  ))}
+                </select>
               )}
             </>
           )}
@@ -295,6 +344,74 @@ export function ModeStudioBar({
                   Snap selected to anchor
                 </Button>
               )}
+            </>
+          )}
+
+          {project.trackingMode === 'geo' && (
+            <>
+              <span className="font-mono uppercase tracking-[0.1em] text-[#dd8bf6]">GPS landmark</span>
+              <input
+                type="number"
+                step="0.000001"
+                min={-90}
+                max={90}
+                aria-label="Geo latitude"
+                key={`lat:${settings.geoLat ?? ''}`}
+                defaultValue={settings.geoLat ?? ''}
+                placeholder="Latitude (e.g. 28.6129)"
+                onBlur={(event) => {
+                  const val = event.target.value.trim()
+                  if (!val) return
+                  const num = Number(val)
+                  if (Number.isFinite(num) && num >= -90 && num <= 90) {
+                    onChange(setSceneSettings(scene, { geoLat: num }))
+                  }
+                }}
+                className="w-36 rounded-lg border border-white/15 bg-[#0d0b12] px-2.5 py-1 text-xs text-white"
+              />
+              <input
+                type="number"
+                step="0.000001"
+                min={-180}
+                max={180}
+                aria-label="Geo longitude"
+                key={`lng:${settings.geoLng ?? ''}`}
+                defaultValue={settings.geoLng ?? ''}
+                placeholder="Longitude (e.g. 77.2295)"
+                onBlur={(event) => {
+                  const val = event.target.value.trim()
+                  if (!val) return
+                  const num = Number(val)
+                  if (Number.isFinite(num) && num >= -180 && num <= 180) {
+                    onChange(setSceneSettings(scene, { geoLng: num }))
+                  }
+                }}
+                className="w-36 rounded-lg border border-white/15 bg-[#0d0b12] px-2.5 py-1 text-xs text-white"
+              />
+              <label className="flex items-center gap-1.5 text-[#b2b0b7]">
+                Radius
+                <input
+                  type="number"
+                  min={5}
+                  max={5000}
+                  step={5}
+                  aria-label="Activation radius in meters"
+                  value={settings.geoRadiusMeters ?? 50}
+                  onChange={(event) =>
+                    onChange(
+                      setSceneSettings(scene, {
+                        geoRadiusMeters: Math.max(5, Math.min(5000, Number(event.target.value) || 50)),
+                      }),
+                    )
+                  }
+                  className="w-16 rounded-lg border border-white/15 bg-[#0d0b12] px-2 py-1 text-xs text-white"
+                />
+                m
+              </label>
+              <Button variant="outline" className="px-3 py-1 text-xs" onClick={useCurrentGps}>
+                Use my current GPS
+              </Button>
+              {gpsStatus && <span className="text-[#dd8bf6]">{gpsStatus}</span>}
             </>
           )}
         </div>

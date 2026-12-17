@@ -89,12 +89,12 @@ $$;
 alter table public.projects drop constraint if exists projects_tracking_mode_check;
 alter table public.projects
   add constraint projects_tracking_mode_check
-  check (tracking_mode in ('surface', 'image', 'qr', 'ar360', 'face'));
+  check (tracking_mode in ('surface', 'image', 'qr', 'ar360', 'face', 'geo'));
 
 alter table public.published_versions drop constraint if exists published_versions_tracking_mode_check;
 alter table public.published_versions
   add constraint published_versions_tracking_mode_check
-  check (tracking_mode in ('surface', 'image', 'qr', 'ar360', 'face'));
+  check (tracking_mode in ('surface', 'image', 'qr', 'ar360', 'face', 'geo'));
 
 alter table public.published_assets drop constraint if exists published_assets_kind_check;
 alter table public.published_assets
@@ -156,7 +156,7 @@ begin
     raise exception 'Project not found';
   end if;
 
-  if v_project.tracking_mode not in ('surface', 'image', 'qr', 'ar360', 'face') then
+  if v_project.tracking_mode not in ('surface', 'image', 'qr', 'ar360', 'face', 'geo') then
     raise exception 'Unsupported tracking mode';
   end if;
 
@@ -208,13 +208,23 @@ begin
     raise exception 'The scene must contain between 1 and 200 objects';
   end if;
 
-  for v_object in select value from jsonb_array_elements(v_objects) loop
+  for v_object in
+    select value from jsonb_array_elements(v_objects)
+    union all
+    select obj.value
+    from jsonb_array_elements(
+      case when jsonb_typeof(v_scene.data -> 'scenes') = 'array' then v_scene.data -> 'scenes' else '[]'::jsonb end
+    ) sub,
+    lateral jsonb_array_elements(
+      case when jsonb_typeof(sub.value -> 'objects') = 'array' then sub.value -> 'objects' else '[]'::jsonb end
+    ) obj
+  loop
     if jsonb_typeof(v_object) is distinct from 'object'
-       or coalesce(v_object ->> 'type', '') not in ('model', 'audio', 'image', 'video', 'shape', 'text') then
+       or coalesce(v_object ->> 'type', '') not in ('model', 'audio', 'image', 'video', 'shape', 'text', 'particles') then
       raise exception 'The scene contains an unsupported object';
     end if;
 
-    if (v_object ->> 'type') in ('shape', 'text') then
+    if (v_object ->> 'type') in ('shape', 'text', 'particles') then
       if not private.valid_vec3(v_object -> 'position', -10000, 10000)
          or not private.valid_vec3(v_object -> 'rotation', -3600, 3600)
          or not private.valid_vec3(v_object -> 'scale', 0.001, 1000) then

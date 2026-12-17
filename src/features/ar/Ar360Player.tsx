@@ -7,29 +7,36 @@ import { createPanoramaDome } from '../editor/viewport/editorGuides'
 import { attachTapRaycaster, stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
+import { captureArSnapshot } from './capturePhoto'
 import { OrientationLook, askMotionPermission } from './orientation'
+import { PhotoCaptureControls } from './PhotoCaptureControls'
 import { buildVisualSceneGroup } from './sceneGroup'
 
 type Ar360PlayerProps = {
+  title?: string
   visuals: VisualObject[]
   urls: ReadonlyMap<string, string>
   panoramaUrl?: string
   panoramaKind?: 'image' | 'video'
   settings?: SceneSettings
   onPlayAudio?: (audioId?: string) => void
+  onGoToScene?: (sceneId: string) => void
   onArStart?: () => void
 }
 
 export default function Ar360Player({
+  title,
   visuals,
   urls,
   panoramaUrl,
   panoramaKind,
   settings,
   onPlayAudio,
+  onGoToScene,
   onArStart,
 }: Ar360PlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null)
+  const captureRef = useRef<(() => ReturnType<typeof captureArSnapshot>) | null>(null)
   const cleanupRef = useRef<(() => void) | null>(null)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
@@ -126,7 +133,20 @@ export default function Ar360Player({
 
       resize()
       window.addEventListener('resize', resize)
-      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, onPlayAudio)
+      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, {
+        onPlayAudio,
+        onGoToScene,
+      })
+      captureRef.current = () =>
+        captureArSnapshot({
+          stage,
+          renderer: renderer!,
+          scene,
+          camera,
+          video: cam?.video,
+          title,
+          showWatermark: settings?.hidePlinkmindBranding !== true,
+        })
       let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
         const now = performance.now()
@@ -137,6 +157,7 @@ export default function Ar360Player({
         renderer?.render(scene, camera)
       })
       cleanupRef.current = () => {
+        captureRef.current = null
         detachTap()
         stopAll()
       }
@@ -182,6 +203,8 @@ export default function Ar360Player({
         ref={stageRef}
         className={`relative w-full overflow-hidden rounded-[1.5rem] bg-black ${running ? 'h-[65vh] min-h-[360px]' : 'hidden'}`}
       />
+
+      {running && <PhotoCaptureControls onCapture={() => captureRef.current?.() ?? Promise.resolve(null)} />}
     </div>
   )
 }

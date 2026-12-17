@@ -48,6 +48,9 @@ function visualSpecKey(object: VisualObject): string {
   if (object.type === 'text') {
     return `text:${object.content}:${object.color}:${object.backgroundColor ?? ''}:${object.fontSize}:${object.opacity}`
   }
+  if (object.type === 'particles') {
+    return `particles:${object.color}:${object.count}:${object.radius}:${object.size}:${object.opacity}`
+  }
   return `${object.type}:${object.assetId}`
 }
 

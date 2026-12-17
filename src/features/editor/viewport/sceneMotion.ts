@@ -59,10 +59,31 @@ export function stepSceneGroupMotion(root: THREE.Object3D, elapsed: number, delt
 }
 
 export type TapAudioHandler = (audioId: string | undefined) => void
+export type TapRuntimeHandlers = {
+  onPlayAudio?: TapAudioHandler
+  onToggleTarget?: (targetObjectId: string, mode: 'toggle' | 'show' | 'hide') => void
+  onGoToScene?: (sceneId: string) => void
+}
 
-export function executeVisualTap(group: THREE.Object3D, onPlayAudio?: TapAudioHandler) {
+function findObjectInRoot(root: THREE.Object3D | null, objectId: string): THREE.Object3D | undefined {
+  if (!root) return undefined
+  for (const child of root.children) {
+    const vo = child.userData.visualObject as VisualObject | undefined
+    if (vo?.id === objectId || child.userData.objectId === objectId) return child
+  }
+  return undefined
+}
+
+export function executeVisualTap(
+  group: THREE.Object3D,
+  handlers?: TapAudioHandler | TapRuntimeHandlers,
+  rootForTargets?: THREE.Object3D | null,
+) {
   const object = group.userData.visualObject as VisualObject | undefined
   if (!object || !object.tapAction || object.tapAction === 'none') return false
+
+  const callbacks: TapRuntimeHandlers =
+    typeof handlers === 'function' ? { onPlayAudio: handlers } : (handlers ?? {})
 
   if (object.tapAction === 'toggle-spin') {
     const current =
@@ -74,12 +95,39 @@ export function executeVisualTap(group: THREE.Object3D, onPlayAudio?: TapAudioHa
   }
 
   if (object.tapAction === 'toggle-visible') {
-    group.visible = !group.visible
+    const targetId = object.tapTargetObjectId
+    if (targetId && callbacks.onToggleTarget) {
+      callbacks.onToggleTarget(targetId, 'toggle')
+    } else if (targetId) {
+      const target = findObjectInRoot(rootForTargets ?? group.parent, targetId)
+      if (target) target.visible = !target.visible
+    } else {
+      group.visible = !group.visible
+    }
+    return true
+  }
+
+  if (object.tapAction === 'show-object' || object.tapAction === 'hide-object') {
+    const show = object.tapAction === 'show-object'
+    const targetId = object.tapTargetObjectId
+    if (targetId && callbacks.onToggleTarget) {
+      callbacks.onToggleTarget(targetId, show ? 'show' : 'hide')
+    } else if (targetId) {
+      const target = findObjectInRoot(rootForTargets ?? group.parent, targetId)
+      if (target) target.visible = show
+    } else {
+      group.visible = show
+    }
     return true
   }
 
   if (object.tapAction === 'play-audio') {
-    onPlayAudio?.(object.tapAudioId)
+    callbacks.onPlayAudio?.(object.tapAudioId)
+    return true
+  }
+
+  if (object.tapAction === 'go-to-scene' && object.tapSceneId) {
+    callbacks.onGoToScene?.(object.tapSceneId)
     return true
   }
 
@@ -89,6 +137,17 @@ export function executeVisualTap(group: THREE.Object3D, onPlayAudio?: TapAudioHa
     return Boolean(safe)
   }
 
+  if (object.tapAction === 'call-phone' && object.tapPhone) {
+    const digits = object.tapPhone.replace(/[^+\d]/g, '')
+    if (digits.length >= 3) window.location.href = `tel:${digits}`
+    return digits.length >= 3
+  }
+
+  if (object.tapAction === 'send-email' && object.tapEmail) {
+    window.location.href = `mailto:${encodeURIComponent(object.tapEmail)}`
+    return true
+  }
+
   return false
 }
 
@@ -96,7 +155,7 @@ export function attachTapRaycaster(
   domElement: HTMLElement,
   camera: THREE.Camera,
   root: THREE.Object3D,
-  onPlayAudio?: TapAudioHandler,
+  handlers?: TapAudioHandler | TapRuntimeHandlers,
 ): () => void {
   const raycaster = new THREE.Raycaster()
   let start: { x: number; y: number } | null = null
@@ -121,7 +180,7 @@ export function attachTapRaycaster(
     while (node && node.parent !== root && !node.userData.visualObject) {
       node = node.parent
     }
-    if (node) executeVisualTap(node, onPlayAudio)
+    if (node) executeVisualTap(node, handlers, root)
   }
 
   domElement.addEventListener('pointerdown', onDown)

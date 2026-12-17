@@ -132,6 +132,32 @@ export async function buildEditorGuideGroup(spec: EditorGuideSpec): Promise<THRE
     return group
   }
 
+  if (spec.trackingMode === 'geo') {
+    const compassRing = new THREE.Mesh(
+      new THREE.RingGeometry(2.35, 2.5, 64),
+      new THREE.MeshBasicMaterial({ color: 0x58e1d1, transparent: true, opacity: 0.65, side: THREE.DoubleSide }),
+    )
+    compassRing.rotation.x = -Math.PI / 2
+    compassRing.position.y = 0.006
+    group.add(compassRing)
+
+    const markers: Array<[number, number, number, number]> = [
+      [0, 0.25, -2.5, 0xe93eea], // N
+      [2.5, 0.25, 0, 0x58e1d1],  // E
+      [0, 0.25, 2.5, 0x915cff],  // S
+      [-2.5, 0.25, 0, 0xffb847], // W
+    ]
+    for (const [x, y, z, color] of markers) {
+      const pin = new THREE.Mesh(
+        new THREE.ConeGeometry(0.12, 0.35, 12),
+        new THREE.MeshBasicMaterial({ color }),
+      )
+      pin.position.set(x, y, z)
+      group.add(pin)
+    }
+    return group
+  }
+
   if (spec.trackingMode === 'ar360') {
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(0.32, 0.36, 36),

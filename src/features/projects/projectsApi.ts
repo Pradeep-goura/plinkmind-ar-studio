@@ -9,7 +9,7 @@ const projectRowSchema = z.object({
   id: z.string(),
   name: z.string(),
   status: z.enum(['draft', 'published']),
-  tracking_mode: z.enum(['surface', 'qr', 'image', 'ar360', 'face']),
+  tracking_mode: z.enum(['surface', 'qr', 'image', 'geo', 'ar360', 'face']),
   updated_at: z.string(),
 })
 

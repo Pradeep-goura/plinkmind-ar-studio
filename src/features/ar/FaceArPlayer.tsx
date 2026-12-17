@@ -8,26 +8,33 @@ import type { SceneSettings, VisualObject } from '../editor/sceneSchema'
 import { attachTapRaycaster, stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
+import { captureArSnapshot } from './capturePhoto'
+import { PhotoCaptureControls } from './PhotoCaptureControls'
 import { buildVisualSceneGroup } from './sceneGroup'
 
 type FaceArPlayerProps = {
+  title?: string
   visuals: VisualObject[]
   urls: ReadonlyMap<string, string>
   settings?: SceneSettings
   onPlayAudio?: (audioId?: string) => void
+  onGoToScene?: (sceneId: string) => void
   onArStart?: () => void
   onTargetFound?: () => void
 }
 
 export default function FaceArPlayer({
+  title,
   visuals,
   urls,
   settings,
   onPlayAudio,
+  onGoToScene,
   onArStart,
   onTargetFound,
 }: FaceArPlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null)
+  const captureRef = useRef<(() => ReturnType<typeof captureArSnapshot>) | null>(null)
   const cleanupRef = useRef<(() => void) | null>(null)
   const showMeshRef = useRef(false)
   const [running, setRunning] = useState(false)
@@ -182,7 +189,20 @@ export default function FaceArPlayer({
       resize()
       window.addEventListener('resize', resize)
       controller.processVideo(video)
-      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, onPlayAudio)
+      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, {
+        onPlayAudio,
+        onGoToScene,
+      })
+      captureRef.current = () =>
+        captureArSnapshot({
+          stage,
+          renderer: renderer!,
+          scene,
+          camera,
+          video,
+          title,
+          showWatermark: settings?.hidePlinkmindBranding !== true,
+        })
       let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
         const now = performance.now()
@@ -192,6 +212,7 @@ export default function FaceArPlayer({
         renderer?.render(scene, camera)
       })
       cleanupRef.current = () => {
+        captureRef.current = null
         detachTap()
         stopAll()
       }
@@ -230,6 +251,8 @@ export default function FaceArPlayer({
         ref={stageRef}
         className={`relative w-full overflow-hidden rounded-[1.5rem] bg-black ${running ? 'h-[65vh] min-h-[360px]' : 'hidden'}`}
       />
+
+      {running && <PhotoCaptureControls onCapture={() => captureRef.current?.() ?? Promise.resolve(null)} />}
     </div>
   )
 }

@@ -10,7 +10,7 @@ const publicSchema = z.object({
   slug: z.string(),
   version: z.number(),
   title: z.string(),
-  trackingMode: z.enum(['surface', 'qr', 'image', 'ar360', 'face']),
+  trackingMode: z.enum(['surface', 'qr', 'image', 'geo', 'ar360', 'face']),
   schemaVersion: z.number(),
   scene: z.unknown(),
   assets: z.array(

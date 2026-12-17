@@ -35,7 +35,7 @@ export function HomePage() {
             </h1>
 
             <p className="mt-6 max-w-xl text-base leading-relaxed text-[#b2b0b7] md:text-lg">
-              Build 3D configurators, QR &amp; photo recognition, 360° portals, and face AR directly
+              Build 3D configurators, QR, photo &amp; GPS geo recognition, 360° portals, and face AR directly
               in your browser — published to one fast link with no app install.
             </p>
 

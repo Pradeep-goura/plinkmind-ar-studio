@@ -40,20 +40,20 @@ model in their room with AR.
 | Auth | Forgot and reset password | 🟡 | Email delivery is not reliable (see 8) |
 | Auth | Clear reason when sign-in fails | 🟡 | Code written; owner saw "Something went wrong" (see 8) |
 | Projects | Create, rename, duplicate, delete (with confirmation), search, filter | ✅ | Duplicate copies the scene |
-| Projects | 6-mode project picker (`QR`, `Photo`, `SLAM`, `AR 360°`, `Face`, `Geo Tracking` disabled) + starter templates | 🟡 | Code built (`create_project` accepts the 5 active modes after running `20261208000000_phase7_modes_and_media.sql`) |
+| Projects | 6-mode project picker (`QR`, `Photo`, `Geo`, `SLAM`, `AR 360°`, `Face`) + 6 mode default starter examples (`Load 6 mode examples` & mode guides) | 🟡 | All 6 modes active in UI and Zod; Geo/Sparkles/Multi-scene SQL publishing requires running updated `20261208000000_phase7_modes_and_media.sql` |
 | Projects | "Getting started" checklist from real data | 🟡 | Fixed after a lint/build error; confirm |
 | Team, Settings & Guide | Sidebar `Team`, `Settings`, collapsible rail, and `Studio guide` (`/dashboard/guide`) | 🟡 | Built; `Team`/`Settings` require `20261208000000_phase7_modes_and_media.sql` in Supabase |
 | Assets | Upload GLB, MP3, OGG, PNG, JPEG, WebP up to 50 MB with progress | ✅ | Magic-byte check, resumable upload |
 | Assets | Upload MP4/WebM video + warn & one-click resize for GLB textures over 2048 px | 🟡 | Code built; video upload in Supabase Storage/SQL requires `20261208000000_phase7_modes_and_media.sql` |
 | Assets | Preview, delete, storage used | ✅ | An asset used by a live experience cannot be deleted |
-| Editor | Scene with model, image, video, audio, 3D primitives, text, triggers, variants & mode guides (`QR` card preview, `Photo` target plane + trackability score, `SLAM` reticle + gesture locks, `360°` panorama dome + inside view, `Face` head mannequin + landmark/occluder) | 🟡 | Authoring + direct publish built; requires updated `20261208000000_phase7_modes_and_media.sql` and real-phone testing |
+| Editor | Scene with model, image, video, audio, 3D primitives, text, sparkles particles, multi-scene tabs, timed actions, extended tap triggers (`call`/`email`/`show`/`hide`/`go-to-scene`), variants, white-label branding & 6 mode bars (incl. Geo GPS + Lite Live-Photo pair) | 🟡 | Authoring + direct publish built; requires updated `20261208000000_phase7_modes_and_media.sql` and real-phone testing |
 | Editor | 3D viewport with move/rotate/scale handles (W/E/R), snap, frame | ✅ | |
 | Editor | Undo/redo, autosave, conflict warning, keyboard shortcuts | ✅ | |
-| Publishing | Immutable published versions, stable link, unpublish, republish | ✅ | Editing a draft never changes a live version |
-| Publishing | QR code (PNG + AR target card), copy link, 2-click `?embed=1` iframe & JSON export | 🟡 | Base QR confirmed; AR QR Card, iframe embed, and JSON snapshot export built |
+| Publishing | Immutable published versions, stable link, `/e/:slug` short link, unpublish, republish | ✅ | Editing a draft never changes a live version |
+| Publishing | QR code (PNG + AR target card), copy link, 2-click `?embed=1` iframe, standalone HTML page download & JSON export | 🟡 | Base QR confirmed; AR QR Card, iframe embed, standalone HTML export, and JSON snapshot export built |
 | Publishing | Privacy-conscious analytics counters (opens, AR starts, tracking found) | 🟡 | RPC & dashboard wiring built; requires `20261208000000_phase7_modes_and_media.sql` |
-| Public page | `/experience/:slug`: 3D view, configurator variants, tap triggers, sound, `?embed=1` | 🟡 | Base 3D/sound confirmed; variants, triggers, and embed mode built |
-| Public page | AR players for SLAM (WebXR + model-viewer), QR, Photo (`mind-ar`), AR 360° (`OrientationLook`), Face (`mind-ar` + MediaPipe) | 🟡 | SLAM Quick Look/model-viewer worked on Android; QR, Photo, 360°, Face, and WebXR pinch/drag built and need real-phone testing |
+| Public page | `/experience/:slug` & `/e/:slug`: 3D view, multi-scene bar, timed actions, white-label header, configurator variants, tap triggers, sound, `?embed=1` | 🟡 | Base 3D/sound confirmed; PRO features and embed mode built |
+| Public page | AR players for SLAM (WebXR + model-viewer), QR, Photo (`mind-ar`), Geo (`GPS` + `OrientationLook`), AR 360° (`OrientationLook`), Face (`mind-ar` + MediaPipe) + Capture AR Photo | 🟡 | SLAM Quick Look/model-viewer worked on Android; Geo, QR, Photo, 360°, Face, Capture Photo, and WebXR pinch/drag need real-phone testing |
 | Public page | Tap-to-load for large models, in-app browser warning | 🟡 | Added after an iPhone crash (see 8) |
 | Diagnostics | `/diag`: device and network report | ✅ | Seen on a computer; not yet run on the failing phones |
 | AR lab | `/lab/ar/:slug`: whole-scene WebXR player with size/rotate sliders + pinch/drag | 🧪 | Pinch/drag + media/primitives/animation support added; not confirmed on a real phone yet |

@@ -1,16 +1,25 @@
-import { DEFAULT_SCENE_SETTINGS, MAX_OBJECTS, isVisualObject } from './sceneSchema'
+import {
+  DEFAULT_SCENE_SETTINGS,
+  MAX_OBJECTS,
+  MAX_SUBSCENES,
+  MAX_TIMED_ACTIONS,
+  isVisualObject,
+} from './sceneSchema'
 import type {
   AnimationType,
   AudioObject,
   ImageObject,
   ModelObject,
+  ParticlesObject,
   Scene,
   SceneObject,
   SceneSettings,
   ShapeGeometry,
   ShapeObject,
+  SubScene,
   TapAction,
   TextObject,
+  TimedAction,
   VideoObject,
   VisualObject,
 } from './sceneSchema'
@@ -130,7 +139,33 @@ export function addText(
     scale: overrides.scale ?? [1, 1, 1],
     ...overrides,
   }
-  return { ...scene, objects: [...scene.objects, object] }
+  return withSyncedSubScene({ ...scene, objects: [...scene.objects, object] })
+}
+
+export function addParticles(
+  scene: Scene,
+  id: string,
+  overrides: Partial<Omit<ParticlesObject, 'id' | 'type'>> = {},
+): Scene {
+  if (scene.objects.length >= MAX_OBJECTS) return scene
+  const object: ParticlesObject = {
+    id,
+    type: 'particles',
+    name: overrides.name ?? 'Sparkle Aura',
+    visible: overrides.visible ?? true,
+    color: overrides.color ?? '#dd8bf6',
+    count: overrides.count ?? 140,
+    radius: overrides.radius ?? 2.2,
+    size: overrides.size ?? 0.06,
+    opacity: overrides.opacity ?? 0.85,
+    position: overrides.position ?? [0, 0.8, 0],
+    rotation: overrides.rotation ?? [0, 0, 0],
+    scale: overrides.scale ?? [1, 1, 1],
+    animation: overrides.animation ?? 'spin-y',
+    animationSpeed: overrides.animationSpeed ?? 0.4,
+    ...overrides,
+  }
+  return withSyncedSubScene({ ...scene, objects: [...scene.objects, object] })
 }
 
 export function addAudio(scene: Scene, asset: AssetRef, id: string): Scene {
@@ -181,7 +216,89 @@ export function findObject(scene: Scene, id: string): SceneObject | undefined {
 }
 
 function mapObject(scene: Scene, id: string, change: (object: SceneObject) => SceneObject): Scene {
-  return { ...scene, objects: scene.objects.map((object) => (object.id === id ? change(object) : object)) }
+  return withSyncedSubScene({
+    ...scene,
+    objects: scene.objects.map((object) => (object.id === id ? change(object) : object)),
+  })
+}
+
+function withSyncedSubScene(scene: Scene): Scene {
+  if (!scene.scenes || scene.scenes.length === 0) return scene
+  const idx = Math.min(scene.activeSceneIndex ?? 0, scene.scenes.length - 1)
+  const scenes = scene.scenes.map((sub, i) =>
+    i === idx ? { ...sub, objects: scene.objects, timedActions: scene.timedActions } : sub,
+  )
+  return { ...scene, scenes, activeSceneIndex: idx }
+}
+
+export function getSubScenes(scene: Scene, fallbackId = '00000000-0000-4000-8000-000000000001'): SubScene[] {
+  const synced = withSyncedSubScene(scene)
+  if (synced.scenes && synced.scenes.length > 0) return synced.scenes
+  return [{ id: fallbackId, name: 'Scene 1', objects: scene.objects, timedActions: scene.timedActions }]
+}
+
+export function selectSubScene(scene: Scene, nextIndex: number): Scene {
+  const list = getSubScenes(scene)
+  const safeIndex = Math.max(0, Math.min(nextIndex, list.length - 1))
+  const target = list[safeIndex]!
+  return {
+    ...scene,
+    scenes: list,
+    activeSceneIndex: safeIndex,
+    objects: target.objects,
+    timedActions: target.timedActions,
+  }
+}
+
+export function addSubScene(scene: Scene, id: string, firstSceneId: string, name?: string): Scene {
+  const list = getSubScenes(scene, firstSceneId)
+  if (list.length >= MAX_SUBSCENES) return scene
+  const added: SubScene = {
+    id,
+    name: (name?.trim() || `Scene ${list.length + 1}`).slice(0, 60),
+    objects: [],
+  }
+  const scenes = [...list, added]
+  return {
+    ...scene,
+    scenes,
+    activeSceneIndex: scenes.length - 1,
+    objects: [],
+    timedActions: undefined,
+  }
+}
+
+export function renameSubScene(scene: Scene, index: number, name: string, firstSceneId: string): Scene {
+  const trimmed = name.trim().slice(0, 60)
+  if (!trimmed) return scene
+  const list = getSubScenes(scene, firstSceneId).map((s, i) => (i === index ? { ...s, name: trimmed } : s))
+  return { ...scene, scenes: list }
+}
+
+export function removeSubScene(scene: Scene, index: number, firstSceneId: string): Scene {
+  const list = getSubScenes(scene, firstSceneId)
+  if (list.length <= 1) return scene
+  const next = list.filter((_, i) => i !== index)
+  const nextActive = Math.max(0, Math.min(scene.activeSceneIndex ?? 0, next.length - 1))
+  const active = next[nextActive]!
+  return {
+    ...scene,
+    scenes: next,
+    activeSceneIndex: nextActive,
+    objects: active.objects,
+    timedActions: active.timedActions,
+  }
+}
+
+export function addTimedAction(scene: Scene, action: TimedAction): Scene {
+  const existing = scene.timedActions ?? []
+  if (existing.length >= MAX_TIMED_ACTIONS) return scene
+  return withSyncedSubScene({ ...scene, timedActions: [...existing, action] })
+}
+
+export function removeTimedAction(scene: Scene, id: string): Scene {
+  const next = (scene.timedActions ?? []).filter((a) => a.id !== id)
+  return withSyncedSubScene({ ...scene, timedActions: next.length ? next : undefined })
 }
 
 export function renameObject(scene: Scene, id: string, name: string): Scene {
@@ -206,7 +323,7 @@ export function setMediaSettings(
   settings: { opacity?: number; loop?: boolean },
 ): Scene {
   return mapObject(scene, id, (object) => {
-    if (object.type === 'image' || object.type === 'shape' || object.type === 'text') {
+    if (object.type === 'image' || object.type === 'shape' || object.type === 'text' || object.type === 'particles') {
       return settings.opacity !== undefined ? { ...object, opacity: settings.opacity } : object
     }
     if (object.type === 'video') {
@@ -236,6 +353,14 @@ export function setTextSettings(
   return mapObject(scene, id, (object) => (object.type === 'text' ? { ...object, ...settings } : object))
 }
 
+export function setParticlesSettings(
+  scene: Scene,
+  id: string,
+  settings: Partial<Pick<ParticlesObject, 'color' | 'count' | 'radius' | 'size' | 'opacity'>>,
+): Scene {
+  return mapObject(scene, id, (object) => (object.type === 'particles' ? { ...object, ...settings } : object))
+}
+
 export function setVisualBehavior(
   scene: Scene,
   id: string,
@@ -245,6 +370,10 @@ export function setVisualBehavior(
     tapAction?: TapAction
     tapUrl?: string
     tapAudioId?: string
+    tapTargetObjectId?: string
+    tapSceneId?: string
+    tapPhone?: string
+    tapEmail?: string
     variantGroup?: string
     variantName?: string
   },
@@ -261,5 +390,5 @@ export function setAudioSettings(
 }
 
 export function removeObject(scene: Scene, id: string): Scene {
-  return { ...scene, objects: scene.objects.filter((object) => object.id !== id) }
+  return withSyncedSubScene({ ...scene, objects: scene.objects.filter((object) => object.id !== id) })
 }

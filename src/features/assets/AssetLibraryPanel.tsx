@@ -14,6 +14,7 @@ type AssetLibraryPanelProps = {
   onAddAudio: (asset: Asset) => void
   onAddShape: (geometry: ShapeGeometry) => void
   onAddText: (content: string) => void
+  onAddParticles: () => void
 }
 
 const shapes: { id: ShapeGeometry; label: string }[] = [
@@ -33,6 +34,7 @@ export function AssetLibraryPanel({
   onAddAudio,
   onAddShape,
   onAddText,
+  onAddParticles,
 }: AssetLibraryPanelProps) {
   const [textDraft, setTextDraft] = useState('')
   const groups = [
@@ -59,6 +61,14 @@ export function AssetLibraryPanel({
               {shape.label}
             </Button>
           ))}
+          <Button
+            variant="outline"
+            className="px-2.5 py-1 text-xs"
+            disabled={full}
+            onClick={onAddParticles}
+          >
+            + Sparkles
+          </Button>
         </div>
         <form
           className="mt-3 flex gap-1.5"

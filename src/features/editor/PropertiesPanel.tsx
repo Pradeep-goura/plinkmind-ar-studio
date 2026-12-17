@@ -1,9 +1,15 @@
+import { useState } from 'react'
+import { Button } from '../../components/ui/Button'
 import type { Asset } from '../../types/asset'
 import { NumberField } from './NumberField'
 import {
+  addTimedAction,
+  getSubScenes,
+  removeTimedAction,
   renameObject,
   setAudioSettings,
   setMediaSettings,
+  setParticlesSettings,
   setSceneSettings,
   setShapeSettings,
   setTextSettings,
@@ -11,8 +17,8 @@ import {
   setVisible,
   setVisualBehavior,
 } from './sceneOps'
-import { DEFAULT_SCENE_SETTINGS, isAssetObject, isVisualObject } from './sceneSchema'
-import type { AnimationType, Scene, SceneObject, ShapeGeometry, TapAction } from './sceneSchema'
+import { DEFAULT_SCENE_SETTINGS, MAX_TIMED_ACTIONS, isAssetObject, isVisualObject } from './sceneSchema'
+import type { AnimationType, Scene, SceneObject, ShapeGeometry, TapAction, TimedAction } from './sceneSchema'
 
 type Vec3 = [number, number, number]
 
@@ -44,6 +50,12 @@ function replaceAxis(values: Vec3, index: 0 | 1 | 2, next: number): Vec3 {
 export function PropertiesPanel({ scene, object, asset, onChange }: PropertiesPanelProps) {
   const settings = { ...DEFAULT_SCENE_SETTINGS, ...scene.settings }
   const audioObjects = scene.objects.filter((item) => item.type === 'audio')
+  const visualObjects = scene.objects.filter(isVisualObject)
+  const subScenes = getSubScenes(scene)
+  const timedActions = scene.timedActions ?? []
+  const [timedDelay, setTimedDelay] = useState(2.5)
+  const [timedKind, setTimedKind] = useState<TimedAction['action']>('show-object')
+  const [timedTargetId, setTimedTargetId] = useState('')
 
   if (!object) {
     return (
@@ -128,6 +140,137 @@ export function PropertiesPanel({ scene, object, asset, onChange }: PropertiesPa
             }
             className="w-full rounded-lg border border-white/15 bg-[#0d0b12] px-3 py-1.5 text-xs text-white"
           />
+        </div>
+
+        <div className="space-y-3 border-t border-white/10 pt-3">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#dd8bf6]">
+            White-label &amp; branding
+          </p>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="scene-brand-color" className="text-xs text-[#b2b0b7]">Accent brand color</label>
+            <input
+              id="scene-brand-color"
+              type="color"
+              value={settings.brandColor ?? '#dd8bf6'}
+              onChange={(event) => onChange(setSceneSettings(scene, { brandColor: event.target.value }))}
+              className="h-8 w-12 cursor-pointer rounded border border-white/15 bg-transparent"
+            />
+          </div>
+          <label className="flex items-center gap-2 text-xs text-[#f5f4f7]">
+            <input
+              type="checkbox"
+              checked={settings.hidePlinkmindBranding === true}
+              onChange={(event) => onChange(setSceneSettings(scene, { hidePlinkmindBranding: event.target.checked }))}
+              className="accent-[#dd8bf6]"
+            />
+            Hide Plinkmind badge &amp; watermark
+          </label>
+        </div>
+
+        <div className="space-y-2.5 border-t border-white/10 pt-3">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#dd8bf6]">
+            Timed actions ({timedActions.length})
+          </p>
+          <p className="text-[11px] leading-relaxed text-[#b2b0b7]">
+            Trigger object reveals, audio, or scene switches automatically after launch.
+          </p>
+          {timedActions.length > 0 && (
+            <ul className="space-y-1.5">
+              {timedActions.map((item) => {
+                const targetObj = item.targetObjectId ? scene.objects.find((o) => o.id === item.targetObjectId)?.name : undefined
+                const targetAudio = item.audioId ? audioObjects.find((a) => a.id === item.audioId)?.name : undefined
+                const targetScene = item.targetSceneId ? subScenes.find((s) => s.id === item.targetSceneId)?.name : undefined
+                return (
+                  <li key={item.id} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5 text-[11px] text-[#f5f4f7]">
+                    <span className="min-w-0 truncate">
+                      @{item.delaySeconds}s · {item.action} {targetObj || targetAudio || targetScene || ''}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onChange(removeTimedAction(scene, item.id))}
+                      className="shrink-0 text-[#b2b0b7] hover:text-white"
+                      aria-label="Remove timed action"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <div className="grid grid-cols-[72px_1fr] gap-2">
+            <input
+              type="number"
+              min={0.5}
+              max={300}
+              step={0.5}
+              value={timedDelay}
+              aria-label="Delay in seconds"
+              onChange={(event) => setTimedDelay(Math.max(0.5, Number(event.target.value) || 0.5))}
+              className="rounded-lg border border-white/15 bg-[#0d0b12] px-2 py-1 text-xs text-white"
+            />
+            <select
+              aria-label="Timed action type"
+              value={timedKind}
+              onChange={(event) => {
+                setTimedKind(event.target.value as TimedAction['action'])
+                setTimedTargetId('')
+              }}
+              className="rounded-lg border border-white/15 bg-[#0d0b12] px-2 py-1 text-xs text-white"
+            >
+              <option value="show-object">Show object</option>
+              <option value="hide-object">Hide object</option>
+              <option value="toggle-visible">Toggle visibility</option>
+              <option value="play-audio">Play audio</option>
+              <option value="go-to-scene">Switch sub-scene</option>
+            </select>
+          </div>
+          <div className="flex gap-2">
+            <select
+              aria-label="Timed action target"
+              value={timedTargetId}
+              onChange={(event) => setTimedTargetId(event.target.value)}
+              className="min-w-0 flex-1 rounded-lg border border-white/15 bg-[#0d0b12] px-2 py-1 text-xs text-white"
+            >
+              <option value="">
+                {timedKind === 'play-audio'
+                  ? 'Select audio...'
+                  : timedKind === 'go-to-scene'
+                    ? 'Select sub-scene...'
+                    : 'Select object...'}
+              </option>
+              {(timedKind === 'play-audio'
+                ? audioObjects
+                : timedKind === 'go-to-scene'
+                  ? subScenes
+                  : visualObjects
+              ).map((entry) => (
+                <option key={entry.id} value={entry.id}>{entry.name}</option>
+              ))}
+            </select>
+            <Button
+              variant="outline"
+              className="px-2.5 py-1 text-xs"
+              disabled={timedActions.length >= MAX_TIMED_ACTIONS || !timedTargetId}
+              onClick={() => {
+                if (!timedTargetId) return
+                onChange(
+                  addTimedAction(scene, {
+                    id: crypto.randomUUID(),
+                    delaySeconds: timedDelay,
+                    action: timedKind,
+                    ...(timedKind === 'play-audio'
+                      ? { audioId: timedTargetId }
+                      : timedKind === 'go-to-scene'
+                        ? { targetSceneId: timedTargetId }
+                        : { targetObjectId: timedTargetId }),
+                  }),
+                )
+              }}
+            >
+              + Add
+            </Button>
+          </div>
         </div>
       </section>
     )
@@ -311,7 +454,61 @@ export function PropertiesPanel({ scene, object, asset, onChange }: PropertiesPa
         </div>
       )}
 
-      {(object.type === 'image' || object.type === 'video' || object.type === 'shape' || object.type === 'text') && (
+      {object.type === 'particles' && (
+        <div className="space-y-3 border-t border-white/10 pt-3">
+          <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#dd8bf6]">Sparkles particle aura</p>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="particles-color" className="text-xs text-[#b2b0b7]">Particle color</label>
+            <input
+              id="particles-color"
+              type="color"
+              value={object.color}
+              onChange={(event) => onChange(setParticlesSettings(scene, object.id, { color: event.target.value }))}
+              className="h-7 w-12 cursor-pointer rounded border border-white/15 bg-transparent"
+            />
+          </div>
+          <div>
+            <label htmlFor="particles-count" className="block text-xs text-[#b2b0b7]">
+              Sparkle count ({object.count})
+            </label>
+            <input
+              id="particles-count"
+              type="range"
+              min={20}
+              max={600}
+              step={20}
+              value={object.count}
+              onChange={(event) =>
+                onChange(setParticlesSettings(scene, object.id, { count: Number(event.target.value) }), `${object.id}:pcount`)
+              }
+              className="w-full accent-[#dd8bf6]"
+            />
+          </div>
+          <div>
+            <label htmlFor="particles-radius" className="block text-xs text-[#b2b0b7]">
+              Spread radius ({object.radius.toFixed(1)} m)
+            </label>
+            <input
+              id="particles-radius"
+              type="range"
+              min={0.4}
+              max={10}
+              step={0.2}
+              value={object.radius}
+              onChange={(event) =>
+                onChange(setParticlesSettings(scene, object.id, { radius: Number(event.target.value) }), `${object.id}:pradius`)
+              }
+              className="w-full accent-[#dd8bf6]"
+            />
+          </div>
+        </div>
+      )}
+
+      {(object.type === 'image' ||
+        object.type === 'video' ||
+        object.type === 'shape' ||
+        object.type === 'text' ||
+        object.type === 'particles') && (
         <div>
           <label htmlFor="prop-opacity" className="mb-1 block text-xs text-[#b2b0b7]">
             Opacity: {Math.round(object.opacity * 100)}%
@@ -377,9 +574,14 @@ export function PropertiesPanel({ scene, object, asset, onChange }: PropertiesPa
               >
                 <option value="none">None</option>
                 <option value="toggle-spin">Toggle spin</option>
-                <option value="toggle-visible">Hide on tap</option>
+                <option value="toggle-visible">Hide this on tap</option>
+                <option value="show-object">Show another object</option>
+                <option value="hide-object">Hide another object</option>
                 <option value="play-audio">Play audio</option>
+                <option value="go-to-scene">Go to sub-scene</option>
                 <option value="open-url">Open URL</option>
+                <option value="call-phone">Call phone number</option>
+                <option value="send-email">Send email</option>
               </select>
             </div>
           </div>
@@ -396,6 +598,67 @@ export function PropertiesPanel({ scene, object, asset, onChange }: PropertiesPa
               }
               className="w-full rounded-lg border border-white/15 bg-[#0d0b12] px-2.5 py-1.5 text-xs text-white"
             />
+          )}
+
+          {object.tapAction === 'call-phone' && (
+            <input
+              type="tel"
+              key={`${object.id}:${object.tapPhone ?? ''}`}
+              defaultValue={object.tapPhone ?? ''}
+              placeholder="+1 555 010 9988"
+              aria-label="Phone number on tap"
+              onBlur={(event) =>
+                onChange(setVisualBehavior(scene, object.id, { tapPhone: event.target.value.trim() || undefined }))
+              }
+              className="w-full rounded-lg border border-white/15 bg-[#0d0b12] px-2.5 py-1.5 text-xs text-white"
+            />
+          )}
+
+          {object.tapAction === 'send-email' && (
+            <input
+              type="email"
+              key={`${object.id}:${object.tapEmail ?? ''}`}
+              defaultValue={object.tapEmail ?? ''}
+              placeholder="hello@plinkmind.tech"
+              aria-label="Email address on tap"
+              onBlur={(event) =>
+                onChange(setVisualBehavior(scene, object.id, { tapEmail: event.target.value.trim() || undefined }))
+              }
+              className="w-full rounded-lg border border-white/15 bg-[#0d0b12] px-2.5 py-1.5 text-xs text-white"
+            />
+          )}
+
+          {(object.tapAction === 'show-object' || object.tapAction === 'hide-object') && (
+            <select
+              value={object.tapTargetObjectId ?? ''}
+              aria-label="Target object on tap"
+              onChange={(event) =>
+                onChange(setVisualBehavior(scene, object.id, { tapTargetObjectId: event.target.value || undefined }))
+              }
+              className="w-full rounded-lg border border-white/15 bg-[#0d0b12] px-2 py-1 text-xs text-white"
+            >
+              <option value="">Choose object to {object.tapAction === 'show-object' ? 'show' : 'hide'}...</option>
+              {visualObjects
+                .filter((v) => v.id !== object.id)
+                .map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
+                ))}
+            </select>
+          )}
+
+          {object.tapAction === 'go-to-scene' && (
+            <select
+              value={object.tapSceneId ?? subScenes[0]?.id ?? ''}
+              aria-label="Destination sub-scene on tap"
+              onChange={(event) =>
+                onChange(setVisualBehavior(scene, object.id, { tapSceneId: event.target.value || undefined }))
+              }
+              className="w-full rounded-lg border border-white/15 bg-[#0d0b12] px-2 py-1 text-xs text-white"
+            >
+              {subScenes.map((sub) => (
+                <option key={sub.id} value={sub.id}>{sub.name}</option>
+              ))}
+            </select>
           )}
 
           {object.tapAction === 'play-audio' && audioObjects.length > 0 && (

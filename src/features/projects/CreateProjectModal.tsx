@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { TextField } from '../../components/ui/TextField'
 import type { TrackingMode } from '../../types/project'
-import { SCENE_TEMPLATES } from '../editor/sceneTemplates'
+import { SCENE_TEMPLATES, getDefaultTemplateForMode } from '../editor/sceneTemplates'
 import type { SceneTemplateId } from '../editor/sceneTemplates'
 import { PROJECT_MODE_OPTIONS } from './trackingModes'
 
@@ -69,8 +69,9 @@ function ModeArtwork({ id }: { id: TrackingMode | 'geo' }) {
 
 export function CreateProjectModal({ open, busy, onClose, onCreate }: CreateProjectModalProps) {
   const [selectedMode, setSelectedMode] = useState<TrackingMode>('surface')
-  const [templateId, setTemplateId] = useState<SceneTemplateId>('blank')
+  const [templateId, setTemplateId] = useState<SceneTemplateId>(() => getDefaultTemplateForMode('surface'))
   const [name, setName] = useState('')
+  const selectedTemplate = SCENE_TEMPLATES.find((t) => t.id === templateId) ?? SCENE_TEMPLATES[0]!
 
   useEffect(() => {
     if (!open) return
@@ -121,7 +122,11 @@ export function CreateProjectModal({ open, busy, onClose, onCreate }: CreateProj
                   disabled={option.disabled}
                   title={option.disabledReason}
                   onClick={() => {
-                    if (!option.disabled) setSelectedMode(option.id as TrackingMode)
+                    if (!option.disabled) {
+                      const nextMode = option.id as TrackingMode
+                      setSelectedMode(nextMode)
+                      setTemplateId(getDefaultTemplateForMode(nextMode))
+                    }
                   }}
                   aria-pressed={isSelected}
                   className={`flex flex-col rounded-2xl border p-4 text-left transition ${
@@ -154,7 +159,7 @@ export function CreateProjectModal({ open, busy, onClose, onCreate }: CreateProj
             <p className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-[#b2b0b7]">
               Starter template
             </p>
-            <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-4">
               {SCENE_TEMPLATES.map((tpl) => {
                 const active = templateId === tpl.id
                 return (
@@ -174,6 +179,14 @@ export function CreateProjectModal({ open, busy, onClose, onCreate }: CreateProj
                   </button>
                 )
               })}
+            </div>
+            <div className="mt-3 rounded-xl border border-[#dd8bf6]/25 bg-[#0b0910]/90 p-3 text-xs text-[#b2b0b7]">
+              <p>
+                <strong className="text-white">How it is built:</strong> {selectedTemplate.howCreated}
+              </p>
+              <p className="mt-1">
+                <strong className="text-[#dd8bf6]">How it works:</strong> {selectedTemplate.howItWorks}
+              </p>
             </div>
           </div>
 

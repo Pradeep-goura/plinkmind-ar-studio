@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { optimizeGlbTextures } from '../../src/features/assets/glbOptimizer'
 import {
   addImage,
+  addParticles,
   addShape,
+  addSubScene,
   addText,
+  addTimedAction,
   addVideo,
   createEmptyScene,
+  getSubScenes,
   setMediaSettings,
   setPanoramaAssetId,
   setSceneSettings,
@@ -13,7 +17,13 @@ import {
   setTargetAssetId,
   setVisualBehavior,
 } from '../../src/features/editor/sceneOps'
-import { SCENE_TEMPLATES, buildSceneFromTemplate } from '../../src/features/editor/sceneTemplates'
+import {
+  SCENE_TEMPLATES,
+  STARTER_EXAMPLES,
+  buildSceneFromTemplate,
+  getDefaultTemplateForMode,
+} from '../../src/features/editor/sceneTemplates'
+import { PROJECT_MODE_OPTIONS } from '../../src/features/projects/trackingModes'
 import { buildViewData } from '../../src/features/publishing/viewData'
 
 describe('sceneOps media, shapes, text, behavior, and targets', () => {
@@ -56,6 +66,25 @@ describe('sceneOps media, shapes, text, behavior, and targets', () => {
     expect(scene.panoramaAssetId).toBe('pano-1')
     scene = setPanoramaAssetId(scene, undefined)
     expect(scene.panoramaAssetId).toBeUndefined()
+  })
+
+  it('adds sparkles particles, sub-scenes, timed actions, and mode default examples', () => {
+    let scene = createEmptyScene()
+    scene = addParticles(scene, 'p-1')
+    scene = addTimedAction(scene, { id: 'ta-1', delaySeconds: 3, action: 'hide-object', targetObjectId: 'p-1' })
+    expect(scene.objects).toHaveLength(1)
+    expect(scene.timedActions).toHaveLength(1)
+
+    scene = addSubScene(scene, 'sub-2', 'sub-1', 'Finale')
+    const subs = getSubScenes(scene, 'sub-1')
+    expect(subs).toHaveLength(2)
+    expect(subs[1]?.name).toBe('Finale')
+
+    expect(STARTER_EXAMPLES).toHaveLength(6)
+    for (const option of PROJECT_MODE_OPTIONS) {
+      const tplId = getDefaultTemplateForMode(option.id)
+      expect(SCENE_TEMPLATES.some((t) => t.id === tplId)).toBe(true)
+    }
   })
 
   it('builds valid scenes from every starter template without missing assets', () => {

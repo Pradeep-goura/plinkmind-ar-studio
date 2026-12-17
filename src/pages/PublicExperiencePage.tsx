@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { PlinkmindMark } from '../components/layout/PlinkmindMark'
@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
 import { formatBytes } from '../features/assets/fileRules'
 import { drawQrCardCanvas } from '../features/ar/qrCard'
+import { getSubScenes } from '../features/editor/sceneOps'
 import { TRACKING_MODE_LABELS } from '../features/projects/trackingModes'
 import { AudioControls } from '../features/publishing/AudioControls'
 import { DeviceCheck } from '../features/publishing/DeviceCheck'
@@ -14,32 +15,51 @@ import { buildExperienceUrl, isValidSlug } from '../features/publishing/experien
 import { recordExperienceEvent } from '../features/publishing/publicApi'
 import { usePublicExperience } from '../features/publishing/usePublicExperience'
 import type { PublicExperienceState } from '../features/publishing/usePublicExperience'
+import { buildViewData } from '../features/publishing/viewData'
 
 const PublicStage = lazy(() => import('../features/publishing/PublicStage'))
 const ArLauncher = lazy(() => import('../features/publishing/ArLauncher'))
 const ImageArPlayer = lazy(() => import('../features/ar/ImageArPlayer'))
 const Ar360Player = lazy(() => import('../features/ar/Ar360Player'))
 const FaceArPlayer = lazy(() => import('../features/ar/FaceArPlayer'))
+const GeoArPlayer = lazy(() => import('../features/ar/GeoArPlayer'))
 
 const HEAVY_MODEL_BYTES = 15 * 1024 * 1024
 
 type ReadyState = Extract<PublicExperienceState, { status: 'ready' }>
 
-function Frame({ embed, children }: { embed?: boolean; children: ReactNode }) {
+function Frame({
+  embed,
+  whiteLabel,
+  brandColor,
+  children,
+}: {
+  embed?: boolean
+  whiteLabel?: boolean
+  brandColor?: string
+  children: ReactNode
+}) {
   if (embed) {
     return <main className="mx-auto max-w-5xl space-y-3 p-3">{children}</main>
   }
   return (
     <div className="min-h-screen">
-      <header className="nav-scrim sticky top-0 z-20 border-b border-white/10">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3.5">
-          <Link to="/" className="flex items-center gap-3">
-            <PlinkmindMark size={28} />
-            <span className="font-display text-lg font-light tracking-tight text-white">Plinkmind</span>
-          </Link>
-          <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#dd8bf6]">WebAR</span>
-        </div>
-      </header>
+      {!whiteLabel && (
+        <header className="nav-scrim sticky top-0 z-20 border-b border-white/10">
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3.5">
+            <Link to="/" className="flex items-center gap-3">
+              <PlinkmindMark size={28} />
+              <span className="font-display text-lg font-light tracking-tight text-white">Plinkmind</span>
+            </Link>
+            <span
+              className="font-mono text-[11px] uppercase tracking-[0.14em]"
+              style={{ color: brandColor ?? '#dd8bf6' }}
+            >
+              WebAR
+            </span>
+          </div>
+        </header>
+      )}
       <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 pb-14">{children}</main>
     </div>
   )
@@ -57,9 +77,62 @@ function NotAvailable({ embed }: { embed?: boolean }) {
 }
 
 function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean }) {
-  const { experience, urls, view } = ready
+  const { experience, urls, view: baseView } = ready
   const [mode, setMode] = useState<'stage' | 'ar'>('stage')
   const triggerAudioRef = useRef<HTMLAudioElement | null>(null)
+  const subScenes = useMemo(() => getSubScenes(experience.scene), [experience.scene])
+  const [activeSceneIndex, setActiveSceneIndex] = useState(() =>
+    Math.min(experience.scene.activeSceneIndex ?? 0, subScenes.length - 1),
+  )
+  const [visibilityOverrides, setVisibilityOverrides] = useState<Record<string, boolean>>({})
+
+  const activeSubScene = subScenes[activeSceneIndex] ?? subScenes[0]!
+
+  const activeScene = useMemo(
+    () => ({
+      ...experience.scene,
+      objects: activeSubScene.objects.map((obj) =>
+        Object.prototype.hasOwnProperty.call(visibilityOverrides, obj.id)
+          ? { ...obj, visible: visibilityOverrides[obj.id]! }
+          : obj,
+      ),
+      timedActions: activeSubScene.timedActions ?? experience.scene.timedActions,
+    }),
+    [experience.scene, activeSubScene, visibilityOverrides],
+  )
+
+  const assetKinds = useMemo(
+    () => new Map(experience.assets.map((a) => [a.id, a.kind])),
+    [experience.assets],
+  )
+  const view = useMemo(
+    () =>
+      subScenes.length > 1 || Object.keys(visibilityOverrides).length > 0
+        ? buildViewData(activeScene, urls, baseView.missing, assetKinds)
+        : baseView,
+    [subScenes.length, visibilityOverrides, activeScene, urls, baseView, assetKinds],
+  )
+
+  const handleToggleTarget = useCallback((objectId: string, action: 'show' | 'hide' | 'toggle') => {
+    setVisibilityOverrides((prev) => {
+      const current = prev[objectId] ?? activeSubScene.objects.find((o) => o.id === objectId)?.visible ?? true
+      return {
+        ...prev,
+        [objectId]: action === 'show' ? true : action === 'hide' ? false : !current,
+      }
+    })
+  }, [activeSubScene.objects])
+
+  const handleGoToScene = useCallback(
+    (sceneId: string) => {
+      const idx = subScenes.findIndex((s) => s.id === sceneId)
+      if (idx >= 0) {
+        setVisibilityOverrides({})
+        setActiveSceneIndex(idx)
+      }
+    },
+    [subScenes],
+  )
 
   useEffect(() => {
     recordExperienceEvent(experience.slug, 'view')
@@ -85,6 +158,24 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
     [view.audioItems],
   )
 
+  useEffect(() => {
+    const actions = activeScene.timedActions ?? []
+    if (actions.length === 0) return
+    const timers = actions.map((item) =>
+      window.setTimeout(() => {
+        if (item.action === 'play-audio') handlePlayAudio(item.audioId)
+        else if (item.action === 'go-to-scene' && item.targetSceneId) handleGoToScene(item.targetSceneId)
+        else if (item.targetObjectId) {
+          handleToggleTarget(
+            item.targetObjectId,
+            item.action === 'show-object' ? 'show' : item.action === 'hide-object' ? 'hide' : 'toggle',
+          )
+        }
+      }, item.delaySeconds * 1000),
+    )
+    return () => timers.forEach((id) => window.clearTimeout(id))
+  }, [activeScene.timedActions, activeSceneIndex, handleGoToScene, handlePlayAudio, handleToggleTarget])
+
   const totalModelBytes = experience.assets
     .filter((asset) => asset.kind === 'model')
     .reduce((sum, asset) => sum + asset.sizeBytes, 0)
@@ -107,6 +198,8 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
   }, [])
   const hasVisibleVisual = view.visuals.some((item) => item.visible)
   const loadingTitle = experience.scene.settings?.loadingTitle || 'Loading 3D view...'
+  const whiteLabel = experience.scene.settings?.hidePlinkmindBranding === true
+  const brandColor = experience.scene.settings?.brandColor
 
   function downloadQrCard() {
     const label = experience.scene.settings?.qrCardFooter?.trim() || experience.title
@@ -118,12 +211,37 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
   }
 
   return (
-    <Frame embed={embed}>
+    <Frame embed={embed} whiteLabel={whiteLabel} brandColor={brandColor}>
       {!embed && (
         <div>
-          <p className="text-eyebrow">{TRACKING_MODE_LABELS[experience.trackingMode]}</p>
+          <p className="text-eyebrow" style={brandColor ? { color: brandColor } : undefined}>
+            {TRACKING_MODE_LABELS[experience.trackingMode]}
+          </p>
           <h1 className="mt-1 break-words text-2xl font-medium text-white md:text-3xl">{experience.title}</h1>
           <p className="mt-1 font-mono text-xs text-[#b2b0b7]">Version {experience.version}</p>
+        </div>
+      )}
+
+      {subScenes.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {subScenes.map((sub, idx) => (
+            <button
+              key={sub.id}
+              type="button"
+              onClick={() => {
+                setVisibilityOverrides({})
+                setActiveSceneIndex(idx)
+              }}
+              style={idx === activeSceneIndex && brandColor ? { borderColor: brandColor, color: brandColor } : undefined}
+              className={`rounded-full px-3.5 py-1 text-xs font-medium transition ${
+                idx === activeSceneIndex
+                  ? 'border border-[#dd8bf6]/60 bg-[#915cff]/20 text-[#dd8bf6]'
+                  : 'border border-white/15 bg-white/[0.03] text-[#b2b0b7] hover:text-white'
+              }`}
+            >
+              {idx + 1}. {sub.name}
+            </button>
+          ))}
         </div>
       )}
 
@@ -173,6 +291,8 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
               missing={view.missing}
               settings={experience.scene.settings}
               onPlayAudio={handlePlayAudio}
+              onToggleTarget={handleToggleTarget}
+              onGoToScene={handleGoToScene}
               compact={embed}
             />
           </Suspense>
@@ -303,6 +423,7 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
               urls={urls}
               settings={experience.scene.settings}
               onPlayAudio={handlePlayAudio}
+              onGoToScene={handleGoToScene}
               onArStart={() => recordExperienceEvent(experience.slug, 'ar_start')}
               onTargetFound={() => recordExperienceEvent(experience.slug, 'target_found')}
             />
@@ -318,12 +439,14 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
           </p>
           <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Loading 360° player...</p>}>
             <Ar360Player
+              title={experience.title}
               visuals={view.visuals}
               urls={urls}
               panoramaUrl={view.panoramaUrl}
               panoramaKind={view.panoramaKind}
               settings={experience.scene.settings}
               onPlayAudio={handlePlayAudio}
+              onGoToScene={handleGoToScene}
               onArStart={() => recordExperienceEvent(experience.slug, 'ar_start')}
             />
           </Suspense>
@@ -338,10 +461,36 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
           </p>
           <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Loading Face AR...</p>}>
             <FaceArPlayer
+              title={experience.title}
               visuals={view.visuals}
               urls={urls}
               settings={experience.scene.settings}
               onPlayAudio={handlePlayAudio}
+              onGoToScene={handleGoToScene}
+              onArStart={() => recordExperienceEvent(experience.slug, 'ar_start')}
+              onTargetFound={() => recordExperienceEvent(experience.slug, 'target_found')}
+            />
+          </Suspense>
+        </section>
+      )}
+
+      {!embed && experience.trackingMode === 'geo' && hasVisibleVisual && (
+        <section aria-labelledby="ar-geo-heading" className="border-flash space-y-3 rounded-[1.5rem] p-5">
+          <h2 id="ar-geo-heading" className="text-lg font-medium text-white">Geo Tracking AR</h2>
+          <p className="text-sm text-[#b2b0b7]">
+            Uses GPS coordinates and compass heading to guide you toward or anchor objects outdoors.
+          </p>
+          <Suspense fallback={<p role="status" className="text-sm text-[#dd8bf6]">Loading Geo AR...</p>}>
+            <GeoArPlayer
+              title={experience.title}
+              visuals={view.visuals}
+              urls={urls}
+              settings={experience.scene.settings}
+              tapHandlers={{
+                onPlayAudio: handlePlayAudio,
+                onToggleTarget: handleToggleTarget,
+                onGoToScene: handleGoToScene,
+              }}
               onArStart={() => recordExperienceEvent(experience.slug, 'ar_start')}
               onTargetFound={() => recordExperienceEvent(experience.slug, 'target_found')}
             />

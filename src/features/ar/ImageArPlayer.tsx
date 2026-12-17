@@ -7,7 +7,9 @@ import type { SceneSettings, VisualObject } from '../editor/sceneSchema'
 import { attachTapRaycaster, stepSceneGroupMotion } from '../editor/viewport/sceneMotion'
 import { disposeObject3D } from '../editor/viewport/visualLoader'
 import { coverBox, explainCameraError, openCamera, placeBox } from './camera'
+import { captureArSnapshot } from './capturePhoto'
 import { compileMindTarget, loadImageElement } from './mindTarget'
+import { PhotoCaptureControls } from './PhotoCaptureControls'
 import { drawQrCardCanvas } from './qrCard'
 import { buildVisualSceneGroup } from './sceneGroup'
 
@@ -28,6 +30,7 @@ type ImageArPlayerProps = {
   urls: ReadonlyMap<string, string>
   settings?: SceneSettings
   onPlayAudio?: (audioId?: string) => void
+  onGoToScene?: (sceneId: string) => void
   onArStart?: () => void
   onTargetFound?: () => void
 }
@@ -42,10 +45,12 @@ export default function ImageArPlayer({
   urls,
   settings,
   onPlayAudio,
+  onGoToScene,
   onArStart,
   onTargetFound,
 }: ImageArPlayerProps) {
   const stageRef = useRef<HTMLDivElement>(null)
+  const captureRef = useRef<(() => ReturnType<typeof captureArSnapshot>) | null>(null)
   const cleanupRef = useRef<(() => void) | null>(null)
   const contentRef = useRef<THREE.Group | null>(null)
   const [running, setRunning] = useState(false)
@@ -207,7 +212,20 @@ export default function ImageArPlayer({
       window.addEventListener('resize', resize)
       controller.dummyRun(video)
       controller.processVideo(video)
-      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, onPlayAudio)
+      const detachTap = attachTapRaycaster(renderer.domElement, camera, built.group, {
+        onPlayAudio,
+        onGoToScene,
+      })
+      captureRef.current = () =>
+        captureArSnapshot({
+          stage,
+          renderer: renderer!,
+          scene,
+          camera,
+          video,
+          title,
+          showWatermark: settings?.hidePlinkmindBranding !== true,
+        })
       let lastTick = performance.now()
       renderer.setAnimationLoop(() => {
         const now = performance.now()
@@ -217,6 +235,7 @@ export default function ImageArPlayer({
         renderer?.render(scene, camera)
       })
       cleanupRef.current = () => {
+        captureRef.current = null
         detachTap()
         stopAll()
       }
@@ -284,6 +303,7 @@ export default function ImageArPlayer({
           </label>
         </div>
       )}
+      {running && <PhotoCaptureControls onCapture={() => captureRef.current?.() ?? Promise.resolve(null)} />}
     </div>
   )
 }

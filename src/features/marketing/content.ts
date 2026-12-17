@@ -13,7 +13,7 @@ export const howItWorks = [
   },
   {
     title: 'Scan and interact',
-    text: 'Open on phones with zero app install across SLAM, Photo, QR, AR 360°, and Face Tracking.',
+    text: 'Open on phones with zero app install across SLAM, Photo, QR, Geo GPS, AR 360°, and Face Tracking.',
   },
 ]
 
@@ -25,18 +25,18 @@ export const studioModules = [
   },
   {
     tag: 'Logic',
-    title: 'Motion & Tap Triggers',
-    text: 'Animate objects (spin, float, pulse) and wire tap interactions to toggle visibility, play audio, or open links.',
+    title: 'Motion, Scenes & Timed Triggers',
+    text: 'Animate objects, wire multi-scene stories, add sparkle particles, and schedule timed or tap triggers (audio, phone, email, links).',
   },
   {
     tag: 'Configurator',
-    title: 'Variants & Website Embed',
-    text: 'Group alternate meshes into instant product finish switchers and embed the 3D/AR stage anywhere.',
+    title: 'Variants, Capture & White-Label',
+    text: 'Group product finish variants, let visitors snap & share AR photos, toggle white-label branding, or download a standalone HTML embed.',
   },
   {
     tag: 'Templates',
-    title: 'Starter Blueprints',
-    text: 'Start blank or launch from pre-wired Showcase, Live Photo, QR Booth, 360° Showroom, or Face starters.',
+    title: 'Default Mode Examples',
+    text: 'Every AR mode ships with a pre-built starter project so new creators can inspect how each experience is wired and works.',
   },
 ]
 
@@ -106,39 +106,27 @@ export const features: Array<{
     note: '',
   },
   {
-    title: 'Animations, tap interactions & 3D variant configurator',
+    title: 'Animations, Multi-Scene Stories & Interactive Triggers',
     status: 'built',
-    text: 'Animate objects, wire tap triggers (play audio, toggle state, open link), group product finish variants, and embed via iframe (?embed=1).',
+    text: 'Configure Spin, Float, or Pulse animations, build multi-scene interactive flows, schedule timed delays, add sparkle particle auras, and wire tap actions (toggle/show/hide objects, audio, URL, call, email, switch sub-scene).',
     note: '',
   },
   {
-    title: 'QR code & Photo recognition AR',
+    title: 'SLAM, AR 360° & Face Tracking Players',
     status: 'testing',
-    text: 'Track printed AR QR Cards or custom target photos in the phone browser with MindAR.',
-    note: 'Requires real-device verification across lighting and phone cameras.',
-  },
-  {
-    title: 'SLAM surface placement AR',
-    status: 'testing',
-    text: 'Place full scenes (models, primitives, text, images, videos) via WebXR on Android Chrome or Quick Look on iPhone.',
-    note: 'Tested on realme 6 Pro; full-scene WebXR needs broader phone checks.',
-  },
-  {
-    title: 'AR 360° & Face Tracking',
-    status: 'testing',
-    text: 'Explore 360° camera/virtual scenes with motion sensors or anchor scenes to faces using MediaPipe.',
+    text: 'Whole-scene WebXR surface placement with pinch/drag gestures, iOS Quick Look fallback, gyroscope 360° camera/dome overlay, MediaPipe Face Landmarker anchoring, and AR Photo Capture & Share.',
     note: 'Requires real-device verification on Android and iPhone.',
   },
   {
-    title: 'Team, Settings & Analytics',
+    title: 'Team, Settings, White-Label & HTML Export',
     status: 'built',
-    text: 'Workspace member roles, email invites, workspace settings, JSON scene export, and view/AR counters.',
-    note: 'Requires Phase 7 SQL migration in Supabase.',
+    text: 'Workspace member roles, email invites, custom brand accent color, optional Plinkmind watermark removal, standalone HTML embed download, and privacy-conscious analytics counters.',
+    note: 'Requires updated Phase 7 SQL migration in Supabase.',
   },
   {
-    title: 'Geo Tracking & VPS',
-    status: 'planned',
-    text: 'Overlay persistent virtual scenes by GPS coordinates, compass heading, and visual positioning.',
-    note: 'Disabled in UI while phone GPS/compass alignment is resolved.',
+    title: 'Geo Tracking AR (GPS & Compass)',
+    status: 'testing',
+    text: 'Place outdoor scenes by latitude/longitude with activation radius, weighted GPS smoothing, distant direction arrow beacon, and live Capture AR Photo.',
+    note: 'Requires real outdoor smartphone GPS & compass testing.',
   },
 ]

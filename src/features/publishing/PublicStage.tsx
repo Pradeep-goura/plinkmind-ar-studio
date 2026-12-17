@@ -12,6 +12,8 @@ type PublicStageProps = {
   missing: ReadonlySet<string>
   settings?: SceneSettings
   onPlayAudio?: (audioId?: string) => void
+  onToggleTarget?: (objectId: string, mode: 'show' | 'hide' | 'toggle') => void
+  onGoToScene?: (sceneId: string) => void
   compact?: boolean
 }
 
@@ -21,10 +23,16 @@ export default function PublicStage({
   missing,
   settings,
   onPlayAudio,
+  onToggleTarget,
+  onGoToScene,
   compact = false,
 }: PublicStageProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const engineRef = useRef<ViewportEngine | null>(null)
+  const handlersRef = useRef({ onPlayAudio, onToggleTarget, onGoToScene })
+  useEffect(() => {
+    handlersRef.current = { onPlayAudio, onToggleTarget, onGoToScene }
+  }, [onPlayAudio, onToggleTarget, onGoToScene])
   const framedRef = useRef(false)
   const webglOk = useMemo(() => isWebGLAvailable(), [])
 
@@ -69,7 +77,7 @@ export default function PublicStage({
         onTransformEnd: () => undefined,
         onAssetFailed: () => undefined,
         onObjectTap: (_id, group) => {
-          if (executeVisualTap(group, onPlayAudio)) {
+          if (executeVisualTap(group, handlersRef.current)) {
             engine.requestRender()
           }
         },
@@ -89,7 +97,7 @@ export default function PublicStage({
       engineRef.current = null
       framedRef.current = false
     }
-  }, [webglOk, onPlayAudio])
+  }, [webglOk])
 
   useEffect(() => {
     engineRef.current?.syncObjects(effectiveModels, urls, missing)

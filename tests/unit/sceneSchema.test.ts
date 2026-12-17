@@ -94,7 +94,53 @@ describe('parseScene', () => {
             faceLandmark: 'forehead',
             faceOccluder: true,
             faceMirror: true,
+            brandColor: '#dd8bf6',
+            hidePlinkmindBranding: true,
+            geoLat: 28.6129,
+            geoLng: 77.2295,
+            geoRadiusMeters: 60,
           },
+        },
+        1,
+      ).ok,
+    ).toBe(true)
+  })
+
+  it('accepts particles, sub-scenes, timed actions, and extended tap actions', () => {
+    const particles = {
+      id: '77777777-7777-4777-8777-777777777777',
+      type: 'particles',
+      name: 'Sparkle Aura',
+      visible: true,
+      color: '#dd8bf6',
+      count: 140,
+      radius: 2.5,
+      size: 0.06,
+      opacity: 0.85,
+      position: [0, 0.8, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+      tapAction: 'call-phone',
+      tapPhone: '+15550109988',
+    }
+    expect(
+      parseScene(
+        {
+          schemaVersion: 1,
+          objects: [particles],
+          activeSceneIndex: 0,
+          timedActions: [
+            {
+              id: '88888888-8888-4888-8888-888888888888',
+              delaySeconds: 2.5,
+              action: 'show-object',
+              targetObjectId: particles.id,
+            },
+          ],
+          scenes: [
+            { id: '99999999-9999-4999-8999-999999999999', name: 'Intro', objects: [particles] },
+            { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Details', objects: [] },
+          ],
         },
         1,
       ).ok,
