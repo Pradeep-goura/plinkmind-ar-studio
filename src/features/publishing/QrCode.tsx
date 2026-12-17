@@ -124,7 +124,7 @@ export function QrCode({ text, filename, showDownload = true, label = 'Launch We
       </p>
 
       {showDownload && (
-        <Button variant="outline" className="w-full px-4 py-1.5 text-xs" onClick={download}>
+        <Button variant="primary" className="w-full px-4 py-2 text-xs font-semibold" onClick={download}>
           Download AR QR (PNG)
         </Button>
       )}
