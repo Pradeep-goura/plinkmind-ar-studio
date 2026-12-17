@@ -82,7 +82,7 @@ export function SiteHeader() {
               </NavLink>
               {SIGNUPS_OPEN ? (
                 <ButtonLink to="/register" onClick={() => setOpen(false)}>
-                  Start creating -&gt;
+                  Sign up -&gt;
                 </ButtonLink>
               ) : (
                 <ButtonLink to="/sign-in" onClick={() => setOpen(false)}>

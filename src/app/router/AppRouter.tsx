@@ -35,6 +35,7 @@ export function AppRouter() {
         <Route path="/features" element={<FeaturesPage />} />
         <Route path="/sign-in" element={<SignInPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/sign-up" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
@@ -44,6 +45,7 @@ export function AppRouter() {
 
       {/* Pages without the site header: the public AR page, the AR lab and the device check. */}
       <Route path="/experience/:slug" element={<PublicExperiencePage />} />
+      <Route path="/e/:slug" element={<PublicExperiencePage />} />
       <Route
         path="/lab/ar/:slug"
         element={
