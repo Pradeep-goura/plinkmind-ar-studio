@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
+import { AuthShell } from '../components/layout/AuthShell'
 import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
 import { TextField } from '../components/ui/TextField'
@@ -19,27 +20,31 @@ export function RegisterPage() {
   if (user) return <Navigate to="/dashboard" replace />
   if (!SIGNUPS_OPEN) {
     return (
-      <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+      <AuthShell
+        eyebrow="Closed Beta Access"
+        title="Spatial WebAR built for"
+        accent="creators."
+        subtitle="Create interactive product twins, QR activations, and browser AR with zero native app."
+      >
         <p className="text-eyebrow">Closed beta</p>
         <h1 className="mt-2 text-2xl font-medium text-white">Registration is invite-only</h1>
         <p className="mt-3 text-sm leading-relaxed text-[#b2b0b7]">
           Plinkmind AR Studio is in closed beta. Workspace accounts are provisioned by the Plinkmind team.
         </p>
-        <p className="mt-5 flex flex-wrap gap-3 text-sm">
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link to="/sign-in" className="btn-flash px-5 py-2.5 text-sm font-medium">
+            Sign in -&gt;
+          </Link>
           <a
             href="https://plinkmind.tech/"
             target="_blank"
             rel="noreferrer"
-            className="font-medium text-[#dd8bf6] underline"
+            className="btn-ice px-5 py-2.5 text-sm font-medium"
           >
-            Contact Plinkmind
+            Request beta invite
           </a>
-          <span className="text-[#6f6d78]">·</span>
-          <Link to="/sign-in" className="font-medium text-[#dd8bf6] underline">
-            Sign in
-          </Link>
-        </p>
-      </div>
+        </div>
+      </AuthShell>
     )
   }
 
@@ -83,9 +88,14 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+    <AuthShell
+      eyebrow="New Creator Account"
+      title="Launch WebAR experiences in"
+      accent="minutes."
+      subtitle="Upload GLBs, author interactions & lighting, and share one scannable AR link everywhere."
+    >
       <p className="text-eyebrow">New creator</p>
-      <h1 className="mt-2 text-2xl font-medium text-white">Create an account</h1>
+      <h1 className="mt-2 text-2xl font-medium text-white">Create your workspace</h1>
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         <TextField id="name" name="name" label="Full name" autoComplete="name" required />
         <TextField id="email" name="email" type="email" label="Email" autoComplete="email" required />
@@ -108,7 +118,7 @@ export function RegisterPage() {
           minLength={8}
         />
         <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? 'Creating account...' : 'Register'}
+          {busy ? 'Creating account...' : 'Create Studio Account ->'}
         </Button>
       </form>
 
@@ -131,6 +141,6 @@ export function RegisterPage() {
           Sign in
         </Link>
       </p>
-    </div>
+    </AuthShell>
   )
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { AuthShell } from '../components/layout/AuthShell'
 import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
 import { TextField } from '../components/ui/TextField'
@@ -50,7 +51,12 @@ export function ResetPasswordPage() {
   if (loading) return <p role="status" className="p-8 text-sm text-[#b2b0b7]">Loading...</p>
 
   return (
-    <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+    <AuthShell
+      eyebrow="Account Security"
+      title="Set a fresh key for"
+      accent="Plinkmind Studio."
+      subtitle="Choose a strong password (8+ characters) to unlock your studio workspace."
+    >
       <p className="text-eyebrow">Account security</p>
       <h1 className="mt-2 text-2xl font-medium text-white">Choose a new password</h1>
 
@@ -105,6 +111,6 @@ export function ResetPasswordPage() {
           <Notice tone="error">{error}</Notice>
         </div>
       )}
-    </div>
+    </AuthShell>
   )
 }

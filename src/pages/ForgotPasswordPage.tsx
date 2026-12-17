@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { AuthShell } from '../components/layout/AuthShell'
 import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
 import { TextField } from '../components/ui/TextField'
@@ -47,7 +48,12 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+    <AuthShell
+      eyebrow="Account Recovery"
+      title="Restore access to your"
+      accent="spatial studio."
+      subtitle="Enter your studio email and we will send a secure one-time password reset link."
+    >
       <p className="text-eyebrow">Account recovery</p>
       <h1 className="mt-2 text-2xl font-medium text-white">Reset your password</h1>
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
@@ -75,6 +81,6 @@ export function ForgotPasswordPage() {
           Back to sign in
         </Link>
       </p>
-    </div>
+    </AuthShell>
   )
 }

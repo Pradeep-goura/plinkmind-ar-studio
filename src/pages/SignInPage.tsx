@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate } from 'react-router-dom'
+import { AuthShell } from '../components/layout/AuthShell'
 import { Button } from '../components/ui/Button'
 import { Notice } from '../components/ui/Notice'
 import { TextField } from '../components/ui/TextField'
@@ -46,10 +47,15 @@ export function SignInPage() {
   }
 
   return (
-    <div className="border-flash mx-auto mt-6 max-w-md rounded-[1.75rem] p-8">
+    <AuthShell
+      eyebrow="WebAR Studio Portal"
+      title="Author spatial scenes that"
+      accent="come alive."
+      subtitle="Build, animate, configure finishes, and deploy instant AR experiences straight to phone cameras."
+    >
       <p className="text-eyebrow">Studio access</p>
       <h1 className="mt-2 text-2xl font-medium text-white">Sign in to continue</h1>
-      <p className="mt-1 text-sm text-[#b2b0b7]">Access your projects, 3D scenes, and published links.</p>
+      <p className="mt-1 text-sm text-[#b2b0b7]">Access your AR projects, assets, and live published links.</p>
 
       <form className="mt-6 space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         <TextField id="email" name="email" type="email" label="Email" autoComplete="email" required />
@@ -62,7 +68,7 @@ export function SignInPage() {
           required
         />
         <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? 'Signing in...' : 'Sign in'}
+          {busy ? 'Signing in...' : 'Launch Studio ->'}
         </Button>
       </form>
 
@@ -85,13 +91,13 @@ export function SignInPage() {
         </p>
         {SIGNUPS_OPEN && (
           <p>
-            No account yet?{' '}
+            New creator?{' '}
             <Link to="/register" className="font-medium text-[#dd8bf6] hover:underline">
-              Create an account
+              Create your account
             </Link>
           </p>
         )}
       </div>
-    </div>
+    </AuthShell>
   )
 }

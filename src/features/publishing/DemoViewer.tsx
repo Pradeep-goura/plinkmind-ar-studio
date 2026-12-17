@@ -35,9 +35,12 @@ export function DemoViewer() {
           Open the AR experience -&gt;
         </a>
       </div>
-      <div className="rounded-2xl border border-white/15 bg-white p-2 shadow-[0_0_40px_rgba(145,92,255,0.28)]">
-        <QrCode text={phoneUrl} filename="plinkmind-sample-qr.png" showDownload={false} />
-      </div>
+      <QrCode
+        text={phoneUrl}
+        filename="plinkmind-sample-qr.png"
+        showDownload={false}
+        label="Plinkmind Sample Experience"
+      />
     </section>
   )
 }

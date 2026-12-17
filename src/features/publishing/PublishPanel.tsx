@@ -147,8 +147,8 @@ export function PublishPanel({ project, info, busy, onPublish, onUnpublish }: Pu
       </a>
 
       {showQr && (
-        <div className="inline-block rounded-2xl bg-white p-2">
-          <QrCode text={url} filename={`plinkmind-qr-${info.slug}.png`} />
+        <div>
+          <QrCode text={url} filename={`plinkmind-qr-${info.slug}.png`} label={project.name} />
         </div>
       )}
 
