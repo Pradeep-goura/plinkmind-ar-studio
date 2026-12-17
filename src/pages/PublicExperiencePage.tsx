@@ -9,7 +9,7 @@ import { drawQrCardCanvas } from '../features/ar/qrCard'
 import { TRACKING_MODE_LABELS } from '../features/projects/trackingModes'
 import { AudioControls } from '../features/publishing/AudioControls'
 import { DeviceCheck } from '../features/publishing/DeviceCheck'
-import { detectInAppBrowser } from '../features/publishing/environment'
+import { checkImmersiveAr, detectInAppBrowser, detectPlatform } from '../features/publishing/environment'
 import { buildExperienceUrl, isValidSlug } from '../features/publishing/experienceUrl'
 import { recordExperienceEvent } from '../features/publishing/publicApi'
 import { usePublicExperience } from '../features/publishing/usePublicExperience'
@@ -90,8 +90,21 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
     .reduce((sum, asset) => sum + asset.sizeBytes, 0)
   const heavy = totalModelBytes > HEAVY_MODEL_BYTES
   const [stageStarted, setStageStarted] = useState(!heavy)
+  const [webxrOk, setWebxrOk] = useState<boolean | null>(null)
+  const [copiedUrl, setCopiedUrl] = useState(false)
+  const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints)
   const inApp = detectInAppBrowser(navigator.userAgent)
   const experienceUrl = buildExperienceUrl(window.location.origin, experience.slug)
+
+  useEffect(() => {
+    let ignore = false
+    void checkImmersiveAr().then((ok) => {
+      if (!ignore) setWebxrOk(ok)
+    })
+    return () => {
+      ignore = true
+    }
+  }, [])
   const hasVisibleVisual = view.visuals.some((item) => item.visible)
   const loadingTitle = experience.scene.settings?.loadingTitle || 'Loading 3D view...'
 
@@ -116,8 +129,22 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
 
       {inApp && (
         <Notice tone="warning" title={`You opened this inside ${inApp}`}>
-          AR, camera, and sound often do not work inside an in-app browser. Open this link in
-          Safari (iPhone) or Chrome (Android).
+          <p>
+            AR, camera, and sound often do not work inside an in-app browser. Open this link in
+            Safari (iPhone) or Chrome (Android).
+          </p>
+          <Button
+            variant="outline"
+            className="mt-2 px-3.5 py-1 text-xs"
+            onClick={() => {
+              void navigator.clipboard?.writeText(experienceUrl).then(
+                () => setCopiedUrl(true),
+                () => undefined,
+              )
+            }}
+          >
+            {copiedUrl ? 'Link copied! Paste in Safari or Chrome' : 'Copy experience link'}
+          </Button>
         </Notice>
       )}
 
@@ -186,7 +213,9 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
           {view.arModel ? (
             <div className="mt-2 space-y-3">
               <p className="text-sm text-[#b2b0b7]">
-                Place this experience in your space via Scene Viewer / Quick Look or WebXR whole-scene mode.
+                {platform === 'ios'
+                  ? 'Place this 3D experience in your room with Apple AR Quick Look in Safari.'
+                  : 'Place this experience in your space via Scene Viewer / Quick Look or WebXR whole-scene mode.'}
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button
@@ -195,28 +224,42 @@ function ExperienceView({ ready, embed }: { ready: ReadyState; embed: boolean })
                     setMode('ar')
                   }}
                 >
-                  Open Quick Look / Scene Viewer
+                  {platform === 'ios' ? 'Open iPhone AR (Quick Look)' : 'Open Quick Look / Scene Viewer'}
                 </Button>
-                <Link
-                  to={`/lab/ar/${experience.slug}`}
-                  className="btn-ice inline-flex items-center px-5 py-2.5 text-sm font-medium"
-                >
-                  Open WebXR full-scene AR
-                </Link>
+                {platform !== 'ios' && webxrOk !== false && (
+                  <Link
+                    to={`/lab/ar/${experience.slug}`}
+                    className="btn-ice inline-flex items-center px-5 py-2.5 text-sm font-medium"
+                  >
+                    Open WebXR full-scene AR
+                  </Link>
+                )}
               </div>
               <p className="text-xs text-[#8f8c97]">
-                WebXR full-scene AR preserves multi-object scenes, shapes, 3D text, animations, and pinch/rotate gestures on Android Chrome.
+                {platform === 'ios'
+                  ? 'Note: Safari on iPhone uses Apple AR Quick Look instead of WebXR.'
+                  : 'Scene Viewer opens Google AR on supported Android phones; WebXR places multi-object scenes with shapes, 3D text, and pinch/rotate gestures on Android Chrome.'}
               </p>
             </div>
           ) : hasVisibleVisual ? (
             <div className="mt-2 space-y-3">
-              <p className="text-sm text-[#b2b0b7]">Place your scene in WebXR surface AR:</p>
-              <Link
-                to={`/lab/ar/${experience.slug}`}
-                className="btn-flash inline-flex items-center px-5 py-2.5 text-sm font-medium"
-              >
-                Open WebXR full-scene AR
-              </Link>
+              {platform === 'ios' ? (
+                <p className="text-sm text-amber-200/90">
+                  iPhone Quick Look requires at least one uploaded 3D GLB model. For images, text, or
+                  videos without a 3D GLB, switch the project mode to QR, Photo, or 360° AR so it runs
+                  directly inside Safari&apos;s camera.
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-[#b2b0b7]">Place your scene in WebXR surface AR:</p>
+                  <Link
+                    to={`/lab/ar/${experience.slug}`}
+                    className="btn-flash inline-flex items-center px-5 py-2.5 text-sm font-medium"
+                  >
+                    Open WebXR full-scene AR
+                  </Link>
+                </>
+              )}
             </div>
           ) : (
             <p className="mt-1 text-sm text-[#b2b0b7]">This experience has no visible 3D object to show in AR.</p>

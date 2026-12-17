@@ -4,7 +4,7 @@ A browser-based studio to upload 3D models, edit a scene, add sound, publish it,
 link or a QR code. A viewer opens the link on a phone, with no app to install, and can place the
 model in their room with AR.
 
-- **Company:** Plinkmind (https://www.plinkmind.world/), positioning: "XR Optimizers"
+- **Company:** Plinkmind (https://plinkmind.tech/), positioning: "XR Optimizers"
 - **Stage:** closed beta, one developer, zero budget
 - **Live site:** https://plinkmind-ar-studio.pradeepgoura66.workers.dev
 - **Principle:** nothing is called "working" until it has been run and seen. Mocked tests do not

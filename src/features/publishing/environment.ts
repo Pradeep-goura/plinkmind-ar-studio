@@ -23,6 +23,7 @@ export async function checkImmersiveAr(): Promise<boolean> {
 }
 // Returns the name of the app when the page is opened inside another app's browser.
 export function detectInAppBrowser(userAgent: string): string | null {
+  if (/WhatsApp/i.test(userAgent)) return 'WhatsApp'
   if (/Instagram/i.test(userAgent)) return 'Instagram'
   if (/FBAN|FBAV|FB_IAB/i.test(userAgent)) return 'Facebook'
   if (/Snapchat/i.test(userAgent)) return 'Snapchat'

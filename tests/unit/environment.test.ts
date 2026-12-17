@@ -45,6 +45,10 @@ describe('detectInAppBrowser', () => {
     expect(detectInAppBrowser(androidWebView)).toBe('another app')
   })
 
+  it('detects the WhatsApp in-app browser', () => {
+    expect(detectInAppBrowser(`${iphone} WhatsApp/2.24.1`)).toBe('WhatsApp')
+  })
+
   it('does not flag Safari on iPhone', () => {
     expect(detectInAppBrowser(iphone)).toBeNull()
   })

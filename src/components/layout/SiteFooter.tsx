@@ -35,11 +35,6 @@ export function SiteFooter() {
                 plinkmind.tech
               </a>
             </li>
-            <li>
-              <a href="https://www.plinkmind.world/" target="_blank" rel="noreferrer" className="hover:text-white">
-                plinkmind.world
-              </a>
-            </li>
             <li><Link to="/privacy" className="hover:text-white">Privacy policy (draft)</Link></li>
             <li><Link to="/terms" className="hover:text-white">Terms of use (draft)</Link></li>
           </ul>

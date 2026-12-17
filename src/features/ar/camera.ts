@@ -10,6 +10,27 @@ export type BoxRect = {
   height: number
 }
 
+async function acquireStream(facing: 'environment' | 'user'): Promise<MediaStream> {
+  const attempts: MediaStreamConstraints[] = [
+    { audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+    { audio: false, video: { facingMode: { ideal: facing } } },
+    { audio: false, video: true },
+  ]
+  let lastError: unknown
+  for (const constraints of attempts) {
+    try {
+      return await navigator.mediaDevices.getUserMedia(constraints)
+    } catch (error) {
+      lastError = error
+      const name = error instanceof Error ? error.name : ''
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'NotFoundError') {
+        throw error
+      }
+    }
+  }
+  throw lastError
+}
+
 export async function openCamera(facing: 'environment' | 'user' = 'environment'): Promise<CameraHandle> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error(
@@ -25,19 +46,25 @@ export async function openCamera(facing: 'environment' | 'user' = 'environment')
   video.setAttribute('autoplay', '')
   video.muted = true
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
-  })
+  const stream = await acquireStream(facing)
   video.srcObject = stream
 
   await new Promise<void>((resolve) => {
-    if (video.readyState >= 1 && video.videoWidth) resolve()
-    else video.addEventListener('loadedmetadata', () => resolve(), { once: true })
+    if (video.readyState >= 1 && video.videoWidth) {
+      resolve()
+      return
+    }
+    const timer = window.setTimeout(resolve, 4000)
+    const done = () => {
+      window.clearTimeout(timer)
+      resolve()
+    }
+    video.addEventListener('loadedmetadata', done, { once: true })
+    video.addEventListener('loadeddata', done, { once: true })
   })
   await video.play().catch(() => undefined)
-  video.width = video.videoWidth
-  video.height = video.videoHeight
+  video.width = video.videoWidth || 640
+  video.height = video.videoHeight || 480
 
   return {
     video,
